@@ -28,6 +28,25 @@ export function installLegacyPolyfills(): void {
 		}
 	}
 
+	// Older WebKit can deliver Blob messages without Blob.arrayBuffer().
+	if (
+		typeof Blob !== 'undefined' &&
+		typeof Blob.prototype.arrayBuffer !== 'function'
+	) {
+		Object.defineProperty(Blob.prototype, 'arrayBuffer', {
+			configurable: true,
+			writable: true,
+			value: function arrayBuffer(this: Blob): Promise<ArrayBuffer> {
+				return new Promise((resolve, reject) => {
+					const reader = new FileReader();
+					reader.onload = () => resolve(reader.result as ArrayBuffer);
+					reader.onabort = reader.onerror = () => reject(reader.error);
+					reader.readAsArrayBuffer(this);
+				});
+			},
+		});
+	}
+
 	// queueMicrotask (Safari < 12.1)
 	if (typeof globalThis.queueMicrotask !== 'function') {
 		globalThis.queueMicrotask = (callback: VoidFunction): void => {

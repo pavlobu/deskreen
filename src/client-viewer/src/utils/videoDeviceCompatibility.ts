@@ -145,18 +145,14 @@ export function needsBaselineH264Compatibility(
 
 /**
  * Choose the safest initial WebRTC video codec profile for each viewing device:
- * - Legacy iOS/iPadOS <= 17 & iPad CriOS: 'vp8-compat' (VP8 software decoder at <=30fps / 2Mbps,
- *   avoiding iOS 17 WebKit VideoToolbox H.264 black-frame bugs)
- * - Other constrained browsers (iOS 18, Safari <= 17, Android <= 11, Smart TVs, WebViews): 'h264-baseline'
+ * - Start with H.264 baseline on WebKit and other constrained devices.
+ *   The presentation watchdog can switch to VP8 if H.264 does not paint.
  * - Modern desktops & browsers: 'auto'
  */
 export function getInitialVideoCodecMode(
 	env?: BrowserEnvironment,
 ): WebRtcVideoCodecMode {
-	if (isLegacyIOSOrIPadOS(env)) {
-		return 'vp8-compat';
-	}
-	if (needsBaselineH264Compatibility(env)) {
+	if (isLegacyIOSOrIPadOS(env) || needsBaselineH264Compatibility(env)) {
 		return 'h264-baseline';
 	}
 	return 'auto';
@@ -197,7 +193,7 @@ export function shouldProbeBlackVideoPixels(env?: BrowserEnvironment): boolean {
 export function getRecommendedMaxVideoBitrateKbps(
 	env?: BrowserEnvironment,
 ): number {
-	if (isLegacyIOSOrIPadOS(env)) return 6000;
+	if (isLegacyIOSOrIPadOS(env)) return 8000;
 	if (needsBaselineH264Compatibility(env)) return 8000;
 	if (isConstrainedMobileOrTVBrowser(env)) return 10000;
 	return 16000;

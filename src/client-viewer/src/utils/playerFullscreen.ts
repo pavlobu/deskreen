@@ -121,7 +121,8 @@ export const isPlayerFullscreen = (): boolean => {
 
 export const enterPlayerFullscreen = (): boolean => {
 	const container = getPlayerContainer();
-	const viewport = document.body || document.getElementById('root') || container;
+	const viewport =
+		document.body || document.getElementById('root') || container;
 	const video = getPlayerVideo();
 
 	// Request fullscreen on document.body (matching Deskreen Pro) so portaled dialogs,
@@ -242,7 +243,17 @@ export const subscribeToPlayerFullscreenChange = (
 	let observer: MutationObserver | null = null;
 
 	if (container) {
-		observer = new MutationObserver(() => {
+		observer = new MutationObserver((records) => {
+			// JPEG swaps inside the persistent image surface never change
+			// the active video. Avoid a DOM query for every displayed frame.
+			if (
+				records.every(
+					({ target }) =>
+						target instanceof Element &&
+						target.classList.contains('vw-compat-image-surface'),
+				)
+			)
+				return;
 			attachVideoListeners(getPlayerVideo());
 		});
 		observer.observe(container, { childList: true, subtree: true });

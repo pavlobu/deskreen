@@ -27,7 +27,7 @@ export default (peerConnection: PeerConnection) => {
 	});
 
 	peerConnection.peer.on('stream', (stream: MediaStream) => {
-		peerConnection.handleCompressedStream(stream);
+		if (!peerConnection.handleCompressedStream(stream)) return;
 
 		if (!optimizerBootstrapped) {
 			optimizerBootstrapped = true;

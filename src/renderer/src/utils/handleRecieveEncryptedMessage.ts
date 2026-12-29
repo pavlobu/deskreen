@@ -30,6 +30,7 @@ export type DeviceDetailsMessageWithPayload = {
 		deviceScreenWidth: number;
 		deviceScreenHeight: number;
 		preferredCodecMode?: string;
+		preferCompatibleImages?: boolean;
 	};
 };
 
@@ -67,6 +68,7 @@ export type StartCompatibleFramesMessageWithPayload = {
 		maxHeight?: number;
 		fps?: number;
 		jpegQuality?: number;
+		h264?: boolean;
 		preferSocket?: boolean;
 	};
 };
@@ -135,10 +137,6 @@ function inferCodecModeFromDevice(
 	const osLower = (os || '').toLowerCase();
 	const browserLower = (browser || '').toLowerCase();
 	if (osLower.includes('ios') || osLower.includes('ipados')) {
-		const versionMatch = osLower.match(/(\d+)/);
-		if (!versionMatch || Number.parseInt(versionMatch[1], 10) <= 17) {
-			return 'vp8-compat';
-		}
 		return 'h264-baseline';
 	}
 	if (browserLower.includes('safari')) {
@@ -156,6 +154,8 @@ export function handleDeviceIPMessage(
 	message: ProcessedMessage,
 ): void {
 	if (message.type !== 'DEVICE_DETAILS') return;
+	peerConnection.preferCompatibleImages =
+		message.payload.preferCompatibleImages === true;
 	peerConnection.videoCodecMode = inferCodecModeFromDevice(
 		message.payload.os,
 		message.payload.browser,
@@ -213,26 +213,19 @@ export const handleRecieveEncryptedMessage = async (
 		});
 		return;
 	}
-	if (message.type === 'START_COMPATIBLE_FRAMES') {
-		peerConnection.compatibleFrameSender.attachSocket(peerConnection.socket);
-		peerConnection.compatibleFrameSender.start(peerConnection.localStream, {
-			maxWidth: message.payload?.maxWidth,
-			maxHeight: message.payload?.maxHeight,
-			fps: message.payload?.fps,
-			jpegQuality: message.payload?.jpegQuality,
-			preferSocket: Boolean(message.payload?.preferSocket),
-		});
-		return;
-	}
-	if (message.type === 'STOP_COMPATIBLE_FRAMES') {
-		peerConnection.compatibleFrameSender.stop();
-		return;
-	}
-	if (message.type === 'REFRESH_COMPATIBLE_FRAMES') {
-		peerConnection.compatibleFrameSender.attachSocket(peerConnection.socket);
-		peerConnection.compatibleFrameSender.refresh(peerConnection.localStream, {
-			preferSocket: Boolean(message.payload?.preferSocket),
-		});
+	if (!peerConnection.isCallStarted) return;
+	if (
+		message.type === 'START_COMPATIBLE_FRAMES' ||
+		message.type === 'STOP_COMPATIBLE_FRAMES' ||
+		message.type === 'REFRESH_COMPATIBLE_FRAMES'
+	) {
+		await handlePeerOnData(
+			peerConnection,
+			JSON.stringify({
+				type: message.type.toLowerCase(),
+				payload: message.payload,
+			}),
+		);
 		return;
 	}
 	if (message.type === 'SET_VIDEO_CODEC_MODE') {

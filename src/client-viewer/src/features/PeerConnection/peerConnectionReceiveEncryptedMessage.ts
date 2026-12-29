@@ -14,12 +14,10 @@ export default async (
 	}
 	const message = await processMessage(payload);
 	if (message.type === 'CALL_USER') {
-		if (peerConnection.peer) {
-			peerConnection.peer.signal(message.payload.signalData);
-		} else {
-			// Browser lacks RTCPeerConnection — stream directly via Socket.IO compatible images
-			peerConnection.requestCompatibleImageFallback();
-		}
+		peerConnection.handleHostSignal(message.payload.signalData);
+	}
+	if (message.type === 'COMPATIBLE_FRAMES_REQUIRED') {
+		peerConnection.switchToSocketFrames();
 	}
 	if (message.type === 'DENY_TO_CONNECT') {
 		setAndShowErrorDialogMessage(peerConnection, ErrorMessage.DENY_TO_CONNECT);
@@ -33,12 +31,8 @@ export default async (
 	if (message.type === 'APP_LANGUAGE') {
 		peerConnection.UIHandler.setAppLanguageCallback(message.payload.value);
 	}
-	if (
-		(message as { type?: string }).type === 'SCREEN_SHARING_SOURCE_TYPE'
-	) {
-		const value = (
-			message as { payload?: { value?: string } }
-		).payload?.value;
+	if ((message as { type?: string }).type === 'SCREEN_SHARING_SOURCE_TYPE') {
+		const value = (message as { payload?: { value?: string } }).payload?.value;
 		if (
 			value === ScreenSharingSource.SCREEN ||
 			value === ScreenSharingSource.WINDOW

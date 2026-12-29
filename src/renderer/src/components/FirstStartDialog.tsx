@@ -1,12 +1,17 @@
 import type React from 'react';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import LanguageSelector from '@renderer/components/LanguageSelector';
+import InterfaceSizeSlider from '@renderer/components/InterfaceSizeSlider';
 import { SettingsContext } from '@renderer/contexts/SettingsContext';
 import { BrandIcon } from '@renderer/ui/BrandLogo';
 import Icon from '@renderer/ui/Icon';
-import { TEXT_SIZE_STEPS, type ThemeMode } from '@renderer/ui/theme';
+import {
+	TEXT_SIZE_STEPS,
+	type InterfaceSizeStep,
+	type ThemeMode,
+} from '@renderer/ui/theme';
 
 interface FirstStartDialogProps {
 	isOpen: boolean;
@@ -22,6 +27,8 @@ const FirstStartDialog: React.FC<FirstStartDialogProps> = ({
 	const { t } = useTranslation();
 	const { themeMode, setThemeMode, textSize, setTextSize } =
 		useContext(SettingsContext);
+	const [draftInterfaceSize, setDraftInterfaceSize] =
+		useState<InterfaceSizeStep | null>(null);
 
 	if (!isOpen) return null;
 
@@ -38,7 +45,7 @@ const FirstStartDialog: React.FC<FirstStartDialogProps> = ({
 			aria-modal="true"
 			aria-labelledby="first-start-title"
 		>
-			<div className="ce-dialog-panel">
+			<div className="ce-dialog-panel ce-first-start">
 				<div
 					style={{
 						display: 'flex',
@@ -162,6 +169,23 @@ const FirstStartDialog: React.FC<FirstStartDialogProps> = ({
 								{`${textSize}%`}
 							</output>
 						</div>
+					</div>
+
+					<div className="dk-row-setting">
+						<div className="dk-row-setting__text">
+							<label
+								htmlFor="first-start-interface-size"
+								className="dk-row-setting__title"
+							>
+								{t('desktop-look-interface')}
+							</label>
+						</div>
+						<InterfaceSizeSlider
+							id="first-start-interface-size"
+							compact
+							draft={draftInterfaceSize}
+							setDraft={setDraftInterfaceSize}
+						/>
 					</div>
 				</div>
 

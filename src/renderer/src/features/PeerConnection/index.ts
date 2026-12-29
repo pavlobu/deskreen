@@ -40,6 +40,7 @@ export default class PeerConnection {
 	partner: PartnerPeerUser;
 	peer: WebRTCPeer | null;
 	videoCodecMode: WebRtcVideoCodecMode;
+	preferCompatibleImages = false;
 	compatibleFrameSender: CompatibleFrameSender;
 	desktopCapturerSourceID: string;
 	localStream: MediaStream | null;
@@ -97,6 +98,7 @@ export default class PeerConnection {
 
 	getCaptureOptions(): HostCaptureOptions {
 		if (
+			this.preferCompatibleImages ||
 			this.videoCodecMode === 'vp8-compat' ||
 			this.videoCodecMode === 'h264-baseline'
 		) {
@@ -206,7 +208,9 @@ export default class PeerConnection {
 
 				const oldStream = this.localStream;
 
-				await this.peer.replaceTrack(oldTrack, newVideoTrack, oldStream);
+				if (!this.preferCompatibleImages) {
+					await this.peer.replaceTrack(oldTrack, newVideoTrack, oldStream);
+				}
 
 				oldTrack.stop();
 				oldStream.getTracks().forEach((track) => {

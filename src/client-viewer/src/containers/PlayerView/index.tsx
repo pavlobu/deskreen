@@ -79,7 +79,10 @@ function PlayerView({
 	);
 
 	const imageSource = streamUrl instanceof HTMLDivElement ? streamUrl : null;
-	const videoSource = streamUrl instanceof MediaStream ? streamUrl : null;
+	const videoSource =
+		typeof MediaStream !== 'undefined' && streamUrl instanceof MediaStream
+			? streamUrl
+			: null;
 
 	const isPlayingRef = useRef(isPlaying);
 	isPlayingRef.current = isPlaying;
@@ -157,9 +160,7 @@ function PlayerView({
 	}, [imageSource, isPlaying, peer]);
 
 	const abortRetryCountRef = useRef(0);
-	const abortRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-		null,
-	);
+	const abortRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const playNativeVideo = useCallback(() => {
 		const videoEl = nativeVideoRef.current;
@@ -226,7 +227,8 @@ function PlayerView({
 		}
 		const container =
 			videoSurface || document.getElementById(PLAYER_WRAPPER_ID);
-		const candidate = customVideoEl ?? container?.querySelector('video') ?? null;
+		const candidate =
+			customVideoEl ?? container?.querySelector('video') ?? null;
 		return candidate instanceof HTMLVideoElement
 			? (candidate as IOSVideoElement)
 			: null;
@@ -315,7 +317,12 @@ function PlayerView({
 					const advanced =
 						(baselineQuality >= 0 && nextQuality > baselineQuality) ||
 						activeVideo.currentTime !== baselineTime;
-					if (!advanced && (activeVideo.paused || activeVideo.videoWidth === 0 || forceRebindVideo)) {
+					if (
+						!advanced &&
+						(activeVideo.paused ||
+							activeVideo.videoWidth === 0 ||
+							forceRebindVideo)
+					) {
 						peer.requestCompatibleImageFallback();
 					}
 				}, POST_RECOVER_VERIFY_MS);

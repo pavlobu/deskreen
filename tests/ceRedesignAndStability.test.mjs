@@ -9,13 +9,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 registerHooks({
 	resolve(specifier, context, nextResolve) {
 		if (
-			(specifier.startsWith('./') || specifier.startsWith('../')) &&
+			(specifier.startsWith('./') ||
+				specifier.startsWith('../') ||
+				specifier === '..') &&
 			!/\.[a-z0-9]+$/i.test(specifier) &&
 			context.parentURL?.startsWith('file:')
 		) {
 			const parentDir = path.dirname(fileURLToPath(context.parentURL));
-			const tsCandidate = path.resolve(parentDir, `${specifier}.ts`);
-			if (fs.existsSync(tsCandidate)) {
+			for (const suffix of ['.ts', '/index.ts']) {
+				const tsCandidate = path.resolve(parentDir, specifier + suffix);
+				if (!fs.existsSync(tsCandidate)) continue;
 				return {
 					shortCircuit: true,
 					url: pathToFileURL(tsCandidate).href,
@@ -100,7 +103,7 @@ const SAMPLE_SDP = [
 	'',
 ].join('\r\n');
 
-test('videoDeviceCompatibility selects vp8-compat for iPad iOS 17 / CriOS, h264-baseline for constrained clients, and high-bitrate auto for modern desktops', () => {
+test('videoDeviceCompatibility prefers baseline H.264 on iPadOS 17 / CriOS and auto on modern desktops', () => {
 	const ipad17DesktopUA = {
 		userAgent:
 			'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
@@ -110,11 +113,11 @@ test('videoDeviceCompatibility selects vp8-compat for iPad iOS 17 / CriOS, h264-
 	assert.equal(isIPadDevice(ipad17DesktopUA), true);
 	assert.equal(isIOSDevice(ipad17DesktopUA), true);
 	assert.equal(isLegacyIOSOrIPadOS(ipad17DesktopUA), true);
-	assert.equal(getInitialVideoCodecMode(ipad17DesktopUA), 'vp8-compat');
+	assert.equal(getInitialVideoCodecMode(ipad17DesktopUA), 'h264-baseline');
 	assert.equal(getFallbackVideoCodecMode('vp8-compat'), 'h264-baseline');
 	assert.equal(prefersNativeVideoPlayer(ipad17DesktopUA), true);
 	assert.equal(shouldProbeBlackVideoPixels(ipad17DesktopUA), true);
-	assert.equal(getRecommendedMaxVideoBitrateKbps(ipad17DesktopUA), 6000);
+	assert.equal(getRecommendedMaxVideoBitrateKbps(ipad17DesktopUA), 8000);
 
 	const ipadChromeUA = {
 		userAgent:
@@ -124,7 +127,7 @@ test('videoDeviceCompatibility selects vp8-compat for iPad iOS 17 / CriOS, h264-
 	};
 	assert.equal(isIPadDevice(ipadChromeUA), true);
 	assert.equal(isLegacyIOSOrIPadOS(ipadChromeUA), true);
-	assert.equal(getInitialVideoCodecMode(ipadChromeUA), 'vp8-compat');
+	assert.equal(getInitialVideoCodecMode(ipadChromeUA), 'h264-baseline');
 
 	const oldAndroidTablet = {
 		userAgent:
@@ -363,6 +366,518 @@ test('BlackScreenEscalationTracker escalates startup black screens and mid-strea
 	);
 });
 
+test('A pending native frame stays stalled across gaps in the inbound bitrate', () => {
+	const tracker = new BlackScreenEscalationTracker();
+	const sample = (now, receivingBytes, frameAdvanced = false) =>
+		tracker.check({
+			now,
+			active: true,
+			visibleFrameReady: true,
+			frameAdvanced,
+			receivingBytes,
+		});
+	assert.equal(sample(0, true, true), 'none');
+	assert.equal(sample(10_000, false), 'none'); // static desktop
+	assert.equal(sample(11_000, true), 'none');
+	assert.equal(sample(13_500, false), 'keyframe');
+	assert.equal(sample(16_000, false), 'codec-fallback');
+	assert.equal(sample(16_200, true, true), 'none');
+	assert.equal(sample(45_000, false), 'none');
+});
+
+function installBrowserGlobals(t, values) {
+	for (const [name, value] of Object.entries(values)) {
+		const original = Object.getOwnPropertyDescriptor(globalThis, name);
+		Object.defineProperty(globalThis, name, { value, configurable: true });
+		t.after(() => {
+			if (original) Object.defineProperty(globalThis, name, original);
+			else delete globalThis[name];
+		});
+	}
+}
+
+const drain = () => new Promise((resolve) => setImmediate(resolve));
+const noop = () => undefined;
+
+test('iPadOS 17 recovers from an open but stalled channel after 15s and keeps socket playback across pause and fullscreen', async (t) => {
+	const { default: Viewer } = await import(
+		'../src/client-viewer/src/features/PeerConnection/index.ts'
+	);
+	const { default: Receiver } = await import(
+		'../src/client-viewer/src/features/PeerConnection/CompatibleFrameReceiver.ts'
+	);
+	const messages = [],
+		acks = [],
+		surfaces = [];
+	const channel = Object.assign(new EventTarget(), { readyState: 'open' });
+	installBrowserGlobals(t, {
+		navigator: {
+			userAgent: 'Macintosh Version/17.6 Safari/605.1',
+			platform: 'MacIntel',
+			maxTouchPoints: 5,
+		},
+		window: { innerWidth: 1024, innerHeight: 768, devicePixelRatio: 2 },
+		document: {
+			hidden: false,
+			createElement: () => ({
+				replaceChildren(img) {
+					this.image = img;
+				},
+				remove: noop,
+			}),
+		},
+		Image: class {
+			set src(url) {
+				this.url = url;
+				queueMicrotask(() => this.onload?.());
+			}
+			get src() {
+				return this.url;
+			}
+		},
+	});
+	t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'] });
+	const viewer = Object.assign(Object.create(Viewer.prototype), {
+		socket: {
+			connected: true,
+			emit: (type, { frameId }) => acks.push([type, frameId]),
+		},
+		peer: { signal: noop, destroy: noop, removeAllListeners: noop },
+		user: { username: 'ipad' },
+		partner: { username: 'host' },
+		sendEncryptedMessage: (message) => messages.push(message),
+		videoAutoQualityOptimizer: { stop: noop },
+		UIHandler: { setIsErrorDialogOpen: noop },
+		setUrlCallback: (surface) => surfaces.push(surface),
+		startupTimer: null,
+	});
+	t.after(() => viewer.stopStream());
+	viewer.handleHostSignal('offer');
+	viewer.handleCompatFrameChannel(channel);
+	assert.equal(
+		messages.length,
+		0,
+		'a working native video track takes priority',
+	);
+	viewer.requestCompatibleImageFallback();
+	assert.ok(viewer.compatibleFrameReceiver instanceof Receiver);
+	assert.equal(messages[0].type, 'START_COMPATIBLE_FRAMES');
+	assert.equal(messages[0].payload.preferSocket, false);
+	assert.equal(messages[0].payload.fps, 30);
+	assert.equal(messages[0].payload.maxWidth, 1920);
+	assert.ok(messages[0].payload.jpegQuality >= 0.85);
+	const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+	const deliver = (id) =>
+		channel.dispatchEvent(
+			new MessageEvent('message', {
+				data: encodeCompatibleFrameChunks(bytes, id, 1280, 720)[0],
+			}),
+		);
+	for (let i = 1; i <= 15; i++) {
+		t.mock.timers.tick(1000);
+		deliver(i);
+		await drain();
+	}
+	assert.equal(surfaces.length, 1);
+	const firstImage = surfaces[0].image;
+	t.mock.timers.tick(2500);
+	assert.equal(messages.at(-1).type, 'REFRESH_COMPATIBLE_FRAMES');
+	t.mock.timers.tick(2500);
+	assert.equal(messages.at(-1).type, 'START_COMPATIBLE_FRAMES');
+	assert.equal(messages.at(-1).payload.preferSocket, true);
+	viewer.handleSocketCompatFrame({ frameId: 20, data: bytes.buffer });
+	await drain();
+	assert.notEqual(surfaces[0].image, firstImage);
+	const current = surfaces[0].image;
+	deliver(16);
+	await drain();
+	assert.equal(
+		surfaces[0].image,
+		current,
+		'stale data channel must be detached',
+	);
+	viewer.setCompatibleImagePaused(true);
+	const before = messages.length;
+	viewer.handleSocketCompatFrame({ frameId: 21, data: bytes.buffer });
+	await drain();
+	t.mock.timers.tick(15_000);
+	assert.equal(messages.length, before);
+	assert.equal(surfaces[0].image, current);
+	viewer.setCompatibleImagePaused(false);
+	viewer.recoverPlayback();
+	assert.notEqual(surfaces[0].image, current);
+	assert.equal(messages.at(-1).payload.preferSocket, true);
+	assert.deepEqual(acks, [
+		['COMPAT_FRAME_ACK', 20],
+		['COMPAT_FRAME_ACK', 21],
+	]);
+	document.hidden = true;
+	t.mock.timers.tick(15_000);
+	assert.equal(messages.length, before + 2);
+	viewer.stopStream();
+	viewer.handleSocketCompatFrame({ frameId: 22, data: bytes.buffer });
+	t.mock.timers.tick(15_000);
+	assert.equal(messages.at(-1).type, 'STOP_COMPATIBLE_FRAMES');
+	assert.equal(surfaces.at(-1), null);
+});
+
+test('Desktop and window capture preserve the selected source and a failed window never retries as screen', async (t) => {
+	const { default: capture } = await import(
+		'../src/renderer/src/features/PeerConnection/getDesktopSourceStreamBySourceID.ts'
+	);
+	const calls = [];
+	installBrowserGlobals(t, {
+		navigator: {
+			mediaDevices: {
+				getUserMedia: async ({ video }) => {
+					calls.push(video.mandatory);
+					if (video.mandatory.chromeMediaSourceId === 'window:9:0')
+						throw new Error('window closed');
+					return video.mandatory;
+				},
+			},
+		},
+	});
+	const options = [0.5, 1, 15, 30, { maxWidth: 1920, maxHeight: 1080 }];
+	const screen = await capture('screen:0:0', 2560, 1440, ...options);
+	const window = await capture('window:8:0', undefined, undefined, ...options);
+	for (const request of [screen, window]) {
+		assert.equal(request.chromeMediaSource, 'desktop');
+		assert.equal(request.maxWidth, 1920);
+		assert.equal(request.maxHeight, 1080);
+		assert.equal(request.maxFrameRate, 30);
+	}
+	assert.equal(screen.chromeMediaSourceId, 'screen:0:0');
+	assert.equal(window.chromeMediaSourceId, 'window:8:0');
+	assert.equal(window.minWidth, undefined);
+	await assert.rejects(
+		capture('window:9:0', undefined, undefined, ...options),
+		/window closed/,
+	);
+	assert.equal(calls.length, 3);
+});
+
+test('Socket AVC uses bounded encoding, initializes on window resize and sends a fresh keyframe on recovery', async (t) => {
+	const { default: Encoder } = await import(
+		'../src/renderer/src/features/PeerConnection/SocketH264Encoder.ts'
+	);
+	const keyFrames = [],
+		fragments = [],
+		encoders = [];
+	let released = 0,
+		failed = false;
+	installBrowserGlobals(t, {
+		VideoFrame: class {
+			constructor(_, init) {
+				this.timestamp = init.timestamp;
+			}
+			close() {
+				released++;
+			}
+		},
+		VideoEncoder: class {
+			encodeQueueSize = 0;
+			constructor({ output }) {
+				this.output = output;
+				encoders.push(this);
+			}
+			configure(config) {
+				this.config = config;
+				this.first = true;
+			}
+			encode(frame, { keyFrame }) {
+				keyFrames.push(keyFrame);
+				this.output(
+					{
+						timestamp: frame.timestamp,
+						type: keyFrame ? 'key' : 'delta',
+						byteLength: 5,
+						copyTo: (dst) => dst.set([0, 0, 0, 1, keyFrame ? 0x65 : 0x41]),
+					},
+					this.first
+						? { decoderConfig: { description: Uint8Array.of(1, 66, 224, 40) } }
+						: {},
+				);
+				this.first = false;
+			}
+			close() {
+				this.state = 'closed';
+			}
+		},
+	});
+	const encoder = new Encoder(
+		(data) => fragments.push(Buffer.from(data)),
+		() => {
+			failed = true;
+		},
+	);
+	const canvas = { width: 1920, height: 1080 };
+	encoder.encode(canvas);
+	assert.equal(encoders[0].config.avc.format, 'avc');
+	assert.equal(encoders[0].config.framerate, 30);
+	assert.equal(encoders[0].config.bitrate, 8_000_000);
+	encoder.encode(canvas);
+	encoders[0].encodeQueueSize = 2;
+	encoder.requestKey();
+	encoder.encode(canvas);
+	assert.equal(fragments.length, 2);
+	encoders[0].encodeQueueSize = 0;
+	encoder.encode(canvas);
+	encoder.encode({ width: 960, height: 540 });
+	assert.equal(encoders[0].state, 'closed');
+	encoder.close();
+	encoders[1].output({});
+	assert.equal(failed, false);
+	assert.equal(released, 4);
+	assert.deepEqual(keyFrames, [true, false, true, true]);
+	const boxes = fragments.map((bytes) => {
+		const names = [];
+		for (let offset = 0; offset < bytes.length; ) {
+			const size = bytes.readUInt32BE(offset);
+			assert.ok(size >= 8 && offset + size <= bytes.length);
+			names.push(bytes.toString('ascii', offset + 4, offset + 8));
+			offset += size;
+		}
+		return names.join(' ');
+	});
+	assert.deepEqual(boxes, [
+		'ftyp moov moof mdat',
+		'moof mdat',
+		'moof mdat',
+		'ftyp moov moof mdat',
+	]);
+});
+
+test('ManagedMediaSource appends in order, resumes near live and falls back once on a decoder error', async (t) => {
+	const { default: Receiver } = await import(
+		'../src/client-viewer/src/features/PeerConnection/CompatibleFrameReceiver.ts'
+	);
+	const { canPlaySocketVideo } = await import(
+		'../src/client-viewer/src/features/PeerConnection/SocketVideoPlayer.ts'
+	);
+	const acks = [],
+		writes = [];
+	let source,
+		failures = 0,
+		revoked = false;
+	const video = {
+		buffered: { length: 1, end: () => 6 },
+		currentTime: 0,
+		play() {
+			this.paused = false;
+			return Promise.resolve();
+		},
+		pause() {
+			this.paused = true;
+		},
+		setAttribute: noop,
+		removeAttribute: noop,
+		remove: noop,
+		load: noop,
+	};
+	const buffer = {
+		buffered: { length: 0 },
+		appendBuffer(bytes) {
+			this.updating = true;
+			writes.push(bytes[0]);
+		},
+		finish() {
+			this.updating = false;
+			this.onupdateend();
+		},
+	};
+	installBrowserGlobals(t, {
+		MediaSource: undefined,
+		ManagedMediaSource: class extends EventTarget {
+			static isTypeSupported(mime) {
+				return mime.includes('avc1.42E028');
+			}
+			addSourceBuffer() {
+				return buffer;
+			}
+		},
+		URL: {
+			createObjectURL(value) {
+				source = value;
+				return 'blob:movie';
+			},
+			revokeObjectURL() {
+				revoked = true;
+			},
+		},
+		document: {
+			createElement: (tag) =>
+				tag === 'video' ? video : { replaceChildren: noop, remove: noop },
+		},
+	});
+	assert.equal(canPlaySocketVideo(), true);
+	const receiver = new Receiver({
+		onSurfaceReady: noop,
+		onSocketFrameAck: (id) => acks.push(id),
+		onVideoFailed: () => {
+			failures++;
+		},
+	});
+	t.after(() => receiver.dispose());
+	const send = (frameId) =>
+		receiver.receiveSocketFrame({
+			frameId,
+			format: 'h264',
+			data: Uint8Array.of(frameId).buffer,
+		});
+	send(1);
+	send(2);
+	assert.deepEqual(writes, []);
+	source.dispatchEvent(new Event('sourceopen'));
+	assert.deepEqual(writes, [1]);
+	assert.deepEqual(acks, []);
+	receiver.setPaused(true);
+	buffer.finish();
+	assert.deepEqual(writes, [1, 2]);
+	assert.deepEqual(acks, [1]);
+	buffer.finish();
+	assert.equal(video.paused, true);
+	receiver.setPaused(false);
+	assert.equal(video.currentTime, 5.9);
+	assert.equal(video.paused, false);
+	assert.deepEqual(acks, [1, 2]);
+	video.onerror();
+	send(3);
+	assert.equal(failures, 1);
+	assert.equal(revoked, true);
+	assert.deepEqual(writes, [1, 2]);
+});
+
+test('JPEG sender pipelines slow ACKs and keeps the selected resolution under pressure and after lost ACKs', async (t) => {
+	const { default: Sender } = await import(
+		'../src/renderer/src/features/PeerConnection/CompatibleFrameSender.ts'
+	);
+	const sent = [];
+	const video = {
+		style: {},
+		readyState: 2,
+		videoWidth: 1280,
+		videoHeight: 720,
+		play: async () => undefined,
+		pause: noop,
+		remove: noop,
+	};
+	installBrowserGlobals(t, {
+		document: {
+			createElement: (tag) =>
+				tag === 'video'
+					? video
+					: {
+							getContext: () => ({ drawImage: noop }),
+							toBlob: (cb) => cb(new Blob([new Uint8Array(100)])),
+						},
+		},
+	});
+	t.mock.timers.enable({ apis: ['Date', 'setInterval', 'setTimeout'] });
+	const sender = new Sender();
+	t.after(() => sender.dispose());
+	sender.attachSocket({
+		connected: true,
+		emit: (event, payload) => sent.push(payload),
+	});
+	const stream = { getVideoTracks: () => [{ id: 'capture' }] };
+	sender.start(stream, { fps: 60, maxWidth: 1280, preferSocket: true });
+	await drain();
+	const tick = async () => {
+		t.mock.timers.tick(33);
+		await drain();
+	};
+	for (let i = 0; i < 10; i++) await tick();
+	assert.deepEqual(
+		sent.map((f) => f.frameId),
+		[1, 2, 3, 4],
+	);
+	sender.ackSocketFrame(3);
+	await tick();
+	sender.ackSocketFrame(3);
+	await tick();
+	assert.equal(sent.length, 5);
+	for (let i = 0; i < 30; i++) await tick();
+	assert.ok(sent.length > 5 && sent.length <= 9);
+	assert.ok(sent.every((frame) => frame.width === 1280));
+	for (const frame of sent) sender.ackSocketFrame(frame.frameId);
+	for (let i = 0; i < 420; i++) {
+		await tick();
+		sender.ackSocketFrame(sent.at(-1).frameId);
+	}
+	assert.equal(sent.at(-1).width, 1280);
+	sender.stop();
+	const count = sent.length;
+	sender.refresh(stream);
+	await tick();
+	assert.equal(sent.length, count);
+});
+
+test('A slow image decoder drops queued frames, releases their slots and displays the newest frame', async (t) => {
+	const { default: Receiver } = await import(
+		'../src/client-viewer/src/features/PeerConnection/CompatibleFrameReceiver.ts'
+	);
+	const images = [],
+		acks = [];
+	let displayed;
+	installBrowserGlobals(t, {
+		document: {
+			createElement: () => ({
+				replaceChildren(img) {
+					displayed = img;
+				},
+				remove: noop,
+			}),
+		},
+		Image: class {
+			constructor() {
+				images.push(this);
+			}
+		},
+	});
+	const receiver = new Receiver({
+		onSurfaceReady: noop,
+		onSocketFrameAck: (id) => acks.push(id),
+	});
+	t.after(() => receiver.dispose());
+	const first = new Blob([new Uint8Array([1])]);
+	first.arrayBuffer = () =>
+		assert.fail('whole JPEG Blobs should not be read back');
+	receiver.receiveSocketFrame({ frameId: 1, data: first });
+	for (const frameId of [2, 3, 4]) {
+		receiver.receiveSocketFrame({ frameId, data: new Uint8Array([frameId]) });
+	}
+	assert.equal(images.length, 1);
+	assert.deepEqual(acks, [2, 3]);
+	images[0].onload();
+	await drain();
+	assert.equal(images.length, 2);
+	assert.equal(displayed, images[0]);
+	images[1].onload();
+	await drain();
+	assert.equal(displayed, images[1]);
+	assert.deepEqual(acks, [2, 3, 1, 4]);
+});
+
+test('Legacy WebKit reads Blob chunks with FileReader when arrayBuffer is absent', async (t) => {
+	class OldBlob {}
+	installBrowserGlobals(t, {
+		Blob: OldBlob,
+		FileReader: class {
+			readAsArrayBuffer(blob) {
+				assert.ok(blob instanceof OldBlob);
+				this.result = new Uint8Array([3, 4]).buffer;
+				this.onload();
+			}
+		},
+	});
+	installLegacyPolyfills();
+	assert.deepEqual(
+		new Uint8Array(await new OldBlob().arrayBuffer()),
+		new Uint8Array([3, 4]),
+	);
+});
+
 test('Server sets no-cache on HTML, 8MB Socket.IO buffer, COMPAT_FRAME relay, and host/viewer support Socket.IO + WebCodecs fallback & legacy polyfills', () => {
 	installLegacyPolyfills();
 	assert.equal(typeof Object.hasOwn, 'function');
@@ -406,12 +921,14 @@ test('Server sets no-cache on HTML, 8MB Socket.IO buffer, COMPAT_FRAME relay, an
 	assert.ok(hostMsgSrc.includes("message.type === 'SET_VIDEO_CODEC_MODE'"));
 
 	const viewerPeerSrc = fs.readFileSync(
-		path.join(repoRoot, 'src/client-viewer/src/features/PeerConnection/index.ts'),
+		path.join(
+			repoRoot,
+			'src/client-viewer/src/features/PeerConnection/index.ts',
+		),
 		'utf8',
 	);
 	assert.ok(viewerPeerSrc.includes("'START_COMPATIBLE_FRAMES'"));
 	assert.ok(viewerPeerSrc.includes('COMPAT_FRAME_ACK'));
-	assert.ok(viewerPeerSrc.includes('preferSocket: true'));
 
 	const viewerMainSrc = fs.readFileSync(
 		path.join(repoRoot, 'src/client-viewer/src/main.tsx'),
@@ -430,7 +947,9 @@ test('Server sets no-cache on HTML, 8MB Socket.IO buffer, COMPAT_FRAME relay, an
 	// Deadlock-free capture & fullscreen/Play-Pause recovery invariants
 	assert.ok(senderSrc.includes('ENCODING_STUCK_TIMEOUT_MS'));
 	assert.ok(senderSrc.includes('refresh('));
-	assert.ok(hostMsgSrc.includes("message.type === 'REFRESH_COMPATIBLE_FRAMES'"));
+	assert.ok(
+		hostMsgSrc.includes("message.type === 'REFRESH_COMPATIBLE_FRAMES'"),
+	);
 
 	const decodeImgSrc = fs.readFileSync(
 		path.join(repoRoot, 'src/client-viewer/src/utils/decodeImage.ts'),
@@ -455,7 +974,10 @@ test('Server sets no-cache on HTML, 8MB Socket.IO buffer, COMPAT_FRAME relay, an
 	assert.ok(fsUtilSrc.includes('document.body'));
 
 	const playerSrc = fs.readFileSync(
-		path.join(repoRoot, 'src/client-viewer/src/containers/PlayerView/index.tsx'),
+		path.join(
+			repoRoot,
+			'src/client-viewer/src/containers/PlayerView/index.tsx',
+		),
 		'utf8',
 	);
 	assert.ok(playerSrc.includes('unstuckActivePlayback'));
@@ -564,12 +1086,13 @@ test('WebRTCPeer replaces simple-peer cleanly with serialized signaling, remoteO
 
 	try {
 		// 1. Host initiator creates control + compat-frame channels and preserves full 16 Mbps LAN bitrate in auto mode
+		let captureStopped = false;
 		const hostTrack = {
 			kind: 'video',
 			id: 'v1',
 			contentHint: '',
 			stop() {
-				// noop
+				captureStopped = true;
 			},
 		};
 		const hostPeer = new WebRTCPeer({
@@ -588,7 +1111,16 @@ test('WebRTCPeer replaces simple-peer cleanly with serialized signaling, remoteO
 		hostPeer.setVideoCodecMode('vp8-compat');
 		assert.equal(appliedEncodings.maxBitrate, 6_000_000);
 		assert.equal(appliedEncodings.maxFramerate, 30);
+		hostPeer.setVideoSending(false);
+		assert.equal(appliedEncodings.active, false);
+		hostPeer.setVideoSending(true);
+		assert.equal(appliedEncodings.active, true);
 		hostPeer.destroy();
+		assert.equal(
+			captureStopped,
+			false,
+			'Socket fallback still owns the live capture after ICE closes',
+		);
 
 		// 2. Viewer receiver buffers early ICE candidates, runs remoteOfferTransform before setRemoteDescription,
 		// and safely falls back to raw Answer SDP if a browser rejects transformed SDP
@@ -605,7 +1137,9 @@ test('WebRTCPeer replaces simple-peer cleanly with serialized signaling, remoteO
 		viewerPeer.signal(
 			JSON.stringify({
 				type: 'candidate',
-				candidate: { candidate: 'candidate:1 1 UDP 1 192.168.1.5 5000 typ host' },
+				candidate: {
+					candidate: 'candidate:1 1 UDP 1 192.168.1.5 5000 typ host',
+				},
 			}),
 		);
 		viewerPeer.signal(JSON.stringify({ type: 'offer', sdp: SAMPLE_SDP }));
@@ -618,10 +1152,18 @@ test('WebRTCPeer replaces simple-peer cleanly with serialized signaling, remoteO
 			.find((line) => line.startsWith('m=video '))
 			?.split(' ')
 			.slice(3);
-		assert.equal(offeredPts?.[0], '102', 'VP8 must be prioritized on remote offer');
+		assert.equal(
+			offeredPts?.[0],
+			'102',
+			'VP8 must be prioritized on remote offer',
+		);
 		assert.equal(emittedSignals.length, 1);
 		assert.equal(emittedSignals[0].type, 'answer');
-		assert.equal(addedCandidates.length, 1, 'Queued ICE candidate must flush after offer');
+		assert.equal(
+			addedCandidates.length,
+			1,
+			'Queued ICE candidate must flush after offer',
+		);
 		viewerPeer.destroy();
 	} finally {
 		globalThis.RTCPeerConnection = origRTC;
@@ -663,7 +1205,9 @@ test('attachVideoSource configures autoplay attrs without duplicate play() race,
 			listeners.get(type)?.delete(fn);
 		},
 		play() {
-			assert.fail('attachVideoSource must not race a duplicate video.play() call');
+			assert.fail(
+				'attachVideoSource must not race a duplicate video.play() call',
+			);
 		},
 		pause() {
 			pauseCalled += 1;
@@ -747,7 +1291,21 @@ test('attachVideoSource configures autoplay attrs without duplicate play() race,
 
 test('15-language locales have complete key parity and zero BlueprintJS or simple-peer deps remain in host or viewer', () => {
 	const langs = [
-		'en', 'da', 'de', 'es', 'fi', 'fr', 'it', 'ja', 'ko', 'nl', 'ru', 'sv', 'ua', 'zh_CN', 'zh_TW',
+		'en',
+		'da',
+		'de',
+		'es',
+		'fi',
+		'fr',
+		'it',
+		'ja',
+		'ko',
+		'nl',
+		'ru',
+		'sv',
+		'ua',
+		'zh_CN',
+		'zh_TW',
 	];
 
 	const hostEn = JSON.parse(
@@ -758,7 +1316,10 @@ test('15-language locales have complete key parity and zero BlueprintJS or simpl
 	);
 	const viewerEn = JSON.parse(
 		fs.readFileSync(
-			path.join(repoRoot, 'src/client-viewer/public/locales/en/translation.json'),
+			path.join(
+				repoRoot,
+				'src/client-viewer/public/locales/en/translation.json',
+			),
 			'utf8',
 		),
 	);
@@ -813,7 +1374,10 @@ test('15-language locales have complete key parity and zero BlueprintJS or simpl
 		fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
 	);
 	const viewerPkg = JSON.parse(
-		fs.readFileSync(path.join(repoRoot, 'src/client-viewer/package.json'), 'utf8'),
+		fs.readFileSync(
+			path.join(repoRoot, 'src/client-viewer/package.json'),
+			'utf8',
+		),
 	);
 	for (const removed of [
 		'@blueprintjs/core',
@@ -831,13 +1395,19 @@ test('15-language locales have complete key parity and zero BlueprintJS or simpl
 	assert.equal(rootPkg.devDependencies?.['@types/simple-peer'], undefined);
 
 	const helperHtml = fs.readFileSync(
-		path.join(repoRoot, 'src/renderer/peerConnectionHelperRendererWindowIndex.html'),
+		path.join(
+			repoRoot,
+			'src/renderer/peerConnectionHelperRendererWindowIndex.html',
+		),
 		'utf8',
 	);
 	assert.equal(helperHtml.includes('simplepeer.min.js'), false);
 
 	const helperService = fs.readFileSync(
-		path.join(repoRoot, 'src/features/PeerConnectionHelperRendererService/index.ts'),
+		path.join(
+			repoRoot,
+			'src/features/PeerConnectionHelperRendererService/index.ts',
+		),
 		'utf8',
 	);
 	assert.ok(
@@ -922,7 +1492,10 @@ test('PrivacyConsentDialog places smaller Deny link button below full-width Allo
 	);
 	const allowIdx = consentSrc.indexOf('allow-analytics-button');
 	const denyIdx = consentSrc.indexOf('disagree-analytics-button');
-	assert.ok(allowIdx > 0 && denyIdx > allowIdx, 'Deny button must appear after Allow button');
+	assert.ok(
+		allowIdx > 0 && denyIdx > allowIdx,
+		'Deny button must appear after Allow button',
+	);
 	assert.ok(
 		consentSrc.includes('vw-deny-link'),
 		'Deny button must use smaller link-button style class',
@@ -931,7 +1504,9 @@ test('PrivacyConsentDialog places smaller Deny link button below full-width Allo
 
 test('windowAppGrouping extracts app names, coalesces shared OS app icons, and counts filter chips', () => {
 	assert.equal(
-		extractAppNameFromWindowTitle('HomePage.tsx - deskreen - Visual Studio Code'),
+		extractAppNameFromWindowTitle(
+			'HomePage.tsx - deskreen - Visual Studio Code',
+		),
 		'Visual Studio Code',
 	);
 	assert.equal(
@@ -943,9 +1518,24 @@ test('windowAppGrouping extracts app names, coalesces shared OS app icons, and c
 	const chromeIcon = 'data:image/png;base64,CHROMEICON';
 	const codeIcon = 'data:image/png;base64,CODEICON';
 	const { windows, apps } = groupWindowsByApp([
-		{ id: 'w1', name: 'GitHub - Google Chrome', thumbnail: '', appIcon: chromeIcon },
-		{ id: 'w2', name: 'YouTube - Google Chrome', thumbnail: '', appIcon: chromeIcon },
-		{ id: 'w3', name: 'index.ts - Visual Studio Code', thumbnail: '', appIcon: codeIcon },
+		{
+			id: 'w1',
+			name: 'GitHub - Google Chrome',
+			thumbnail: '',
+			appIcon: chromeIcon,
+		},
+		{
+			id: 'w2',
+			name: 'YouTube - Google Chrome',
+			thumbnail: '',
+			appIcon: chromeIcon,
+		},
+		{
+			id: 'w3',
+			name: 'index.ts - Visual Studio Code',
+			thumbnail: '',
+			appIcon: codeIcon,
+		},
 		{ id: 'w4', name: 'Spotify', thumbnail: '', appIcon: '' },
 	]);
 

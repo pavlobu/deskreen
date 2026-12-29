@@ -41,6 +41,11 @@ export default class RendererWebrtcHelpersService {
 			},
 		});
 
+		helperRendererWindow.webContents.on('console-message', ({ message }) => {
+			// Include only stream measurements in the host terminal.
+			if (message.startsWith('[CE stream] ')) console.info(message);
+		});
+
 		helperRendererWindow.loadURL(
 			`file://${this.appPath}/renderer/peerConnectionHelperRendererWindowIndex.html`,
 		);

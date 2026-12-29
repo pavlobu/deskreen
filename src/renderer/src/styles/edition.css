@@ -1667,6 +1667,25 @@ button.dk-pill {
 	animation: dk-pop var(--dur-ui) var(--ease-out);
 }
 
+.ce-first-start > * {
+	flex-shrink: 0;
+}
+
+.ce-first-start .dk-row-setting {
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	padding-block: 10px;
+}
+
+.ce-first-start .dk-row-setting__text {
+	flex-basis: min-content;
+	overflow-wrap: anywhere;
+}
+
+.ce-first-start .look-slider--compact {
+	margin-inline-start: auto;
+}
+
 .ce-dialog-panel--lg {
 	width: min(860px, 100%);
 }

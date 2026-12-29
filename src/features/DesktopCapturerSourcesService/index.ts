@@ -4,7 +4,6 @@
 import { desktopCapturer, DesktopCapturerSource } from 'electron';
 import Logger from '../../main/utils/LoggerWithFilePrefix';
 import DesktopCapturerSourceType from '../../common/DesktopCapturerSourceType';
-import isLinuxWaylandSession from '../../main/utils/isLinuxWaylandSession';
 
 export interface DesktopCapturerSourceWithType {
 	source: import('electron').DesktopCapturerSource;
@@ -39,9 +38,10 @@ class DesktopCapturerSourcesService {
 
 	log = new Logger(__filename);
 
-	autoRefreshEnabled: boolean;
-
-	refreshPromise: Promise<void> | null;
+	private readonly refreshes = new Map<
+		DesktopCapturerSourceType,
+		Promise<void>
+	>();
 
 	portalSelectionPromise: Promise<DesktopCapturerSource | null> | null;
 
@@ -57,31 +57,12 @@ class DesktopCapturerSourcesService {
 			SharingSessionID,
 			SourcesDisappearListener[]
 		>();
-		this.autoRefreshEnabled = !isLinuxWaylandSession;
-		this.refreshPromise = null;
 		this.portalSelectionPromise = null;
-
-		if (this.autoRefreshEnabled) {
-			this.startRefreshDesktopCapturerSourcesLoop();
-		} else {
-			this.log.debug(
-				'skipping desktop capturer auto refresh on wayland session',
-			);
-		}
 		this.startPollForInactiveListenersLoop();
 	}
 
 	getSourcesMap(): Map<string, DesktopCapturerSourceWithType> {
 		return this.sources;
-	}
-
-	startRefreshDesktopCapturerSourcesLoop(): void {
-		if (!this.autoRefreshEnabled) {
-			return;
-		}
-		setInterval(() => {
-			this.refreshDesktopCapturerSources();
-		}, 5000);
 	}
 
 	getScreenSources(): DesktopCapturerSource[] {
@@ -134,66 +115,36 @@ class DesktopCapturerSourcesService {
 		// TODO: implement logic
 	}
 
-	async updateDesktopCapturerSources(): Promise<void> {
-		// TODO: implement logic of checking if last sources match new sources,
-		// TODO: if source is gone, do proper actions and notify user if needed
-		// this.lastAvailableScreenIDs = [];
-		// this.lastAvailableWindowIDs = [];
-
-		// [...this.sources.keys()].forEach((key) => {
-		//   const oldSource = this.sources.get(key);
-		//   if (!oldSource) return;
-		//   if (oldSource.type === DesktopCapturerSourceType.WINDOW) {
-		//     this.lastAvailableWindowIDs.push(oldSource.source.id);
-		//   } else if (oldSource.type === DesktopCapturerSourceType.SCREEN) {
-		//     this.lastAvailableScreenIDs.push(oldSource.source.id);
-		//   }
-		// });
-
-		this.sources = await this.getDesktopCapturerSources();
-	}
-
-	async getDesktopCapturerSources(): Promise<
-		Map<string, DesktopCapturerSourceWithType>
-	> {
-		const newSources = new Map<string, DesktopCapturerSourceWithType>();
+	// Opening or refreshing the picker is the only time thumbnails are
+	// needed. Polling every window also starts capture sessions during a share.
+	private async updateDesktopCapturerSources(
+		type: DesktopCapturerSourceType,
+	): Promise<void> {
 		const capturerSources = await desktopCapturer.getSources({
-			types: [
-				DesktopCapturerSourceType.WINDOW,
-				DesktopCapturerSourceType.SCREEN,
-			],
+			types: [type],
 			thumbnailSize: { width: 500, height: 500 },
-			fetchWindowIcons: true, // TODO: use window icons in app UI !
+			fetchWindowIcons: type === DesktopCapturerSourceType.WINDOW,
 		});
+		for (const [id, entry] of this.sources) {
+			if (entry.type === type) this.sources.delete(id);
+		}
 		capturerSources.forEach((source) => {
-			newSources.set(source.id, {
-				type: getSourceTypeFromSourceID(source.id),
-				source,
-			});
+			this.sources.set(source.id, { type, source });
 		});
-		return newSources;
 	}
 
-	async refreshDesktopCapturerSources(): Promise<void> {
-		// TODO: implement get available sources logic here;
-		if (this.refreshPromise) {
-			return this.refreshPromise;
-		}
-
-		this.refreshPromise = (async () => {
-			try {
-				await this.updateDesktopCapturerSources();
-				// eventually run checkers that emit events
-				this.checkForClosedWindows();
-				this.checkForScreensDisconnected();
-			} catch (e) {
-				this.log.error(e);
-			} finally {
-				this.refreshPromise = null;
-			}
-		})();
-
-		return this.refreshPromise;
+	refreshDesktopCapturerSources(
+		type: DesktopCapturerSourceType,
+	): Promise<void> {
+		const pending = this.refreshes.get(type);
+		if (pending) return pending;
+		const refresh = this.updateDesktopCapturerSources(type)
+			.catch((error) => {
+				this.log.error(error);
+			})
+			.finally(() => this.refreshes.delete(type));
+		this.refreshes.set(type, refresh);
+		return refresh;
 	}
 
 	async requestPortalSource(

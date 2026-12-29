@@ -91,6 +91,8 @@ export default class WebRTCPeer {
 
 	private maxFramerate: number | null = null;
 
+	private videoSending = true;
+
 	private videoCodecMode: WebRtcVideoCodecMode;
 
 	constructor(options: WebRTCPeerOptions) {
@@ -176,6 +178,16 @@ export default class WebRTCPeer {
 			if (sender.track?.kind !== 'video') return;
 			this.configureLowLatencyEncoding(sender);
 		});
+	}
+
+	// Keep the capture track live for JPEG encoding and source changes.
+	setVideoSending(enabled: boolean): void {
+		if (this.isDestroyed || this.videoSending === enabled) return;
+		this.videoSending = enabled;
+		for (const sender of this.peerConnection.getSenders()) {
+			if (sender.track?.kind === 'video')
+				this.configureLowLatencyEncoding(sender);
+		}
 	}
 
 	setVideoCodecMode(mode: WebRtcVideoCodecMode): void {
@@ -283,13 +295,8 @@ export default class WebRTCPeer {
 			// ignore close error
 		}
 		this.dataChannel = null;
-		try {
-			this.peerConnection.getSenders().forEach((sender) => {
-				sender.track?.stop();
-			});
-		} catch {
-			// ignore sender track stop error
-		}
+		// The sharing session owns localStream. An ICE failure closes just this
+		// transport, while the same track can still feed the socket viewer.
 		try {
 			this.peerConnection.close();
 		} catch {
@@ -590,7 +597,10 @@ export default class WebRTCPeer {
 				}
 				if (this.isDestroyed) return;
 
-				if (this.videoCodecMode !== 'auto') {
+				if (
+					this.videoCodecMode !== 'auto' &&
+					this.peerConnection.getTransceivers
+				) {
 					this.peerConnection.getTransceivers().forEach((transceiver) => {
 						if (transceiver.receiver.track?.kind === 'video') {
 							applyPreferredVideoCodec(transceiver, this.videoCodecMode);
@@ -767,6 +777,7 @@ export default class WebRTCPeer {
 			const highPriorityEncodings: ExtendedRtpEncodingParameters[] =
 				params.encodings.map((encoding) => ({
 					...encoding,
+					active: this.videoSending,
 					maxFramerate,
 					maxBitrate,
 					priority: 'high',
@@ -776,6 +787,7 @@ export default class WebRTCPeer {
 			const basicEncodings: RTCRtpEncodingParameters[] = params.encodings.map(
 				(encoding) => ({
 					...encoding,
+					active: this.videoSending,
 					maxFramerate,
 					maxBitrate,
 				}),

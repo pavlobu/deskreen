@@ -4,11 +4,11 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { SettingsContext } from '@renderer/contexts/SettingsContext';
 import LanguageSelector from '@renderer/components/LanguageSelector';
+import InterfaceSizeSlider from '@renderer/components/InterfaceSizeSlider';
 import UpdateCard from '@renderer/components/UpdateCard';
 import { BrandIcon } from '@renderer/ui/BrandLogo';
 import Icon from '@renderer/ui/Icon';
 import {
-	INTERFACE_SIZE_STEPS,
 	TEXT_SIZE_STEPS,
 	TEXT_WEIGHT_STROKES,
 	type InterfaceSizeStep,
@@ -44,7 +44,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 		textWeight,
 		setTextWeight,
 		interfaceSize,
-		setInterfaceSize,
 		resetLook,
 	} = useContext(SettingsContext);
 
@@ -62,17 +61,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 			}
 		},
 		[setTextSize, textSize],
-	);
-
-	const commitInterfaceSize = useCallback(
-		(next: InterfaceSizeStep | null): void => {
-			if (next === null) return;
-			setDraftInterfaceSize(null);
-			if (next !== interfaceSize) {
-				setInterfaceSize(next);
-			}
-		},
-		[interfaceSize, setInterfaceSize],
 	);
 
 	const openExternal = (url: string): void => {
@@ -165,7 +153,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 						aria-labelledby="general-reset-title"
 						aria-describedby="general-reset-text"
 					>
-						<span className="ce-setting-icon ce-setting-icon--danger" aria-hidden="true">
+						<span
+							className="ce-setting-icon ce-setting-icon--danger"
+							aria-hidden="true"
+						>
 							<Icon name="refresh" size={20} />
 						</span>
 						<div className="ce-danger-card__text">
@@ -196,10 +187,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 								aria-labelledby="reset-app-data-title"
 								aria-describedby="reset-app-data-message"
 								onClick={(event) => {
-									if (
-										event.target === event.currentTarget &&
-										!isResettingApp
-									) {
+									if (event.target === event.currentTarget && !isResettingApp) {
 										setIsResetModalOpen(false);
 									}
 								}}
@@ -289,14 +277,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 		const shownTextSize = draftTextSize ?? textSize;
 		const shownInterfaceSize = draftInterfaceSize ?? interfaceSize;
 		const textSizeIndex = Math.max(0, TEXT_SIZE_STEPS.indexOf(shownTextSize));
-		const interfaceSizeIndex = Math.max(
-			0,
-			INTERFACE_SIZE_STEPS.indexOf(shownInterfaceSize),
-		);
-		const textFillPct =
-			(textSizeIndex / (TEXT_SIZE_STEPS.length - 1)) * 100;
-		const interfaceFillPct =
-			(interfaceSizeIndex / (INTERFACE_SIZE_STEPS.length - 1)) * 100;
+		const textFillPct = (textSizeIndex / (TEXT_SIZE_STEPS.length - 1)) * 100;
 
 		const isStandardLook =
 			shownTextSize === 100 &&
@@ -521,11 +502,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 									className="look-weight"
 									onClick={() => setTextWeight(item.value)}
 								>
-									<i
-										data-weight={item.value}
-										aria-hidden="true"
-										translate="no"
-									>
+									<i data-weight={item.value} aria-hidden="true" translate="no">
 										Aa
 									</i>
 									<span>{item.label}</span>
@@ -543,88 +520,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 								{interfaceHint}
 							</span>
 						</div>
-						<div className="look-slider">
-							<span className="look-letter" aria-hidden="true">
-								<Icon name="app-window" size={15} />
-							</span>
-							<span className="look-slider__track">
-								<span className="look-slider__ticks" aria-hidden="true">
-									{INTERFACE_SIZE_STEPS.map((step) => (
-										<i
-											key={step}
-											data-standard={step === 100 ? '' : undefined}
-										/>
-									))}
-								</span>
-								<input
-									id="desktop-interface-size"
-									type="range"
-									min={0}
-									max={INTERFACE_SIZE_STEPS.length - 1}
-									step={1}
-									value={interfaceSizeIndex}
-									aria-valuetext={`${shownInterfaceSize}%`}
-									aria-describedby="desktop-interface-size-hint"
-									style={{ ['--fill' as string]: `${interfaceFillPct}%` }}
-									onChange={(event) => {
-										const next =
-											INTERFACE_SIZE_STEPS[Number(event.target.value)];
-										if (next !== undefined) setDraftInterfaceSize(next);
-									}}
-									onPointerUp={(event) =>
-										commitInterfaceSize(
-											INTERFACE_SIZE_STEPS[Number(event.currentTarget.value)] ??
-												draftInterfaceSize,
-										)
-									}
-									onTouchEnd={(event) =>
-										commitInterfaceSize(
-											INTERFACE_SIZE_STEPS[Number(event.currentTarget.value)] ??
-												draftInterfaceSize,
-										)
-									}
-									onBlur={(event) =>
-										commitInterfaceSize(
-											INTERFACE_SIZE_STEPS[Number(event.currentTarget.value)] ??
-												draftInterfaceSize,
-										)
-									}
-									onKeyUp={(event) => {
-										if (
-											[
-												'ArrowLeft',
-												'ArrowRight',
-												'ArrowUp',
-												'ArrowDown',
-												'Home',
-												'End',
-												'PageUp',
-												'PageDown',
-											].includes(event.key)
-										) {
-											commitInterfaceSize(
-												INTERFACE_SIZE_STEPS[
-													Number(event.currentTarget.value)
-												] ?? draftInterfaceSize,
-											);
-										}
-									}}
-								/>
-							</span>
-							<span
-								className="look-letter look-letter--large"
-								aria-hidden="true"
-							>
-								<Icon name="app-window" size={23} />
-							</span>
-							<output
-								className="look-slider__value"
-								htmlFor="desktop-interface-size"
-								translate="no"
-							>
-								{`${shownInterfaceSize}%`}
-							</output>
-						</div>
+						<InterfaceSizeSlider
+							id="desktop-interface-size"
+							describedBy="desktop-interface-size-hint"
+							draft={draftInterfaceSize}
+							setDraft={setDraftInterfaceSize}
+						/>
 					</div>
 
 					<p className="look-note">

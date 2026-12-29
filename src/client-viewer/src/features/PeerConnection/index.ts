@@ -20,6 +20,7 @@ import {
 	getFallbackVideoCodecMode,
 	getInitialVideoCodecMode,
 	getRecommendedMaxVideoBitrateKbps,
+	isLegacyIOSOrIPadOS,
 } from '../../utils/videoDeviceCompatibility';
 import type VideoAutoQualityOptimizer from '../VideoAutoQualityOptimizer';
 import {
@@ -41,12 +42,10 @@ import setAndShowErrorDialogMessage from './setAndShowErrorDialogMessage';
 import {
 	prepareDataMessageToBoostVideoTrack,
 	prepareDataMessageToChangeQuality,
-	prepareDataMessageToRefreshCompatibleFrames,
 	prepareDataMessageToSetVideoCodecMode,
-	prepareDataMessageToStartCompatibleFrames,
-	prepareDataMessageToStopCompatibleFrames,
 } from './simplePeerDataMessages';
 import startSocketConnectedCheckingLoop from './startSocketConnectedCheckingLoop';
+import { canPlaySocketVideo } from './SocketVideoPlayer';
 
 export type PlaybackSource = MediaStream | HTMLDivElement;
 
@@ -76,10 +75,16 @@ export default class PeerConnection {
 
 	private compatibleFramesRequested = false;
 
+	private preferSocket = false;
+	private socketVideoFailed = false;
+
+	get preferCompatibleImages(): boolean {
+		return !this.peer;
+	}
+
 	private compatibleImagePaused = false;
 
-	private compatibleSocketEscalationTimer: ReturnType<typeof setTimeout> | null =
-		null;
+	private startupTimer: ReturnType<typeof setTimeout> | null = null;
 
 	private sendQueue: Promise<void> = Promise.resolve();
 
@@ -169,14 +174,14 @@ export default class PeerConnection {
 				? 1
 				: VIDEO_QUALITY_TO_DECIMAL[this.videoQuality];
 
-		if (this.peer?.isConnected()) {
+		if (this.peer?.isConnected() && !this.compatibleFramesRequested) {
 			try {
 				this.peer.send(prepareDataMessageToChangeQuality(qualityDecimal));
 			} catch (error) {
 				console.warn('Unable to send video quality over DataChannel:', error);
 			}
 		}
-		if (this.isUsingCompatibleImages() || !this.peer?.isConnected()) {
+		if (this.compatibleFramesRequested || !this.peer?.isConnected()) {
 			this.safeSendSocketControl('SET_VIDEO_QUALITY', {
 				value: qualityDecimal,
 			});
@@ -184,6 +189,7 @@ export default class PeerConnection {
 	}
 
 	setCompatibleImagePaused(paused: boolean) {
+		if (this.compatibleImagePaused === paused) return;
 		this.compatibleImagePaused = paused;
 		this.compatibleFrameReceiver?.setPaused(paused);
 		if (!paused && this.compatibleFramesRequested) {
@@ -196,23 +202,11 @@ export default class PeerConnection {
 	 * or Play/Pause toggles by resetting the local decoder and nudging the host sender.
 	 */
 	refreshCompatibleFrames(): void {
-		if (!this.compatibleFramesRequested && !this.isUsingCompatibleImages()) {
-			return;
-		}
+		if (!this.compatibleFramesRequested) return;
 		this.compatibleFrameReceiver?.recover();
-		const preferSocket =
-			!this.compatFrameChannel ||
-			this.compatFrameChannel.readyState !== 'open';
-		this.safeSendSocketControl('REFRESH_COMPATIBLE_FRAMES', { preferSocket });
-		if (this.peer?.isConnected()) {
-			try {
-				this.peer.send(
-					prepareDataMessageToRefreshCompatibleFrames(preferSocket),
-				);
-			} catch {
-				// Socket.IO already delivered REFRESH_COMPATIBLE_FRAMES
-			}
-		}
+		this.safeSendSocketControl('REFRESH_COMPATIBLE_FRAMES', {
+			preferSocket: this.preferSocket,
+		});
 	}
 
 	/**
@@ -231,28 +225,67 @@ export default class PeerConnection {
 		return this.compatibleFrameReceiver?.hasPublishedSurface() === true;
 	}
 
-	handleCompressedStream(stream: MediaStream): boolean {
-		this.compressedStream = stream;
-		if (this.isUsingCompatibleImages()) {
-			return false;
+	private clearStartupTimer(): void {
+		if (this.startupTimer !== null) clearTimeout(this.startupTimer);
+		this.startupTimer = null;
+	}
+
+	handleHostSignal(signal: string): void {
+		if (!this.peer) {
+			this.requestCompatibleImageFallback();
+			return;
 		}
+		this.peer.signal(signal);
+		// Only CALL_USER follows host confirmation. Give LAN ICE a chance to
+		// open the binary channel, even on a WebKit data-only connection.
+		if (
+			this.startupTimer === null &&
+			!this.isStreamStarted &&
+			!this.compatibleFramesRequested
+		) {
+			this.startupTimer = setTimeout(
+				() => {
+					this.startupTimer = null;
+					this.requestCompatibleImageFallback();
+				},
+				isLegacyIOSOrIPadOS() ? 3000 : 6500,
+			);
+		}
+	}
+
+	handleCompressedStream(stream: MediaStream): boolean {
+		if (this.compatibleFramesRequested || this.preferCompatibleImages)
+			return false;
+		this.clearStartupTimer();
+		this.compressedStream = stream;
 		this.setUrlCallback(stream);
 		return true;
 	}
 
 	handleCompatFrameChannel(channel: RTCDataChannel): void {
 		this.compatFrameChannel = channel;
-		if (this.compatibleFrameReceiver) {
-			this.compatibleFrameReceiver.attachChannel(channel);
-		} else if (this.compatibleFramesRequested) {
-			this.ensureCompatibleFrameReceiver();
-		}
+		const onOpen = () => {
+			if (this.compatFrameChannel !== channel || this.preferSocket) return;
+			this.compatibleFrameReceiver?.attachChannel(channel);
+		};
+		if (channel.readyState === 'open') onOpen();
+		else channel.addEventListener('open', onOpen, { once: true });
+		channel.addEventListener(
+			'close',
+			() => {
+				if (
+					this.compatFrameChannel === channel &&
+					this.compatibleFramesRequested
+				) {
+					this.switchToSocketFrames();
+				}
+			},
+			{ once: true },
+		);
 	}
 
 	handleSocketCompatFrame(payload: SocketCompatFramePayload): void {
-		if (!this.compatibleFrameReceiver) {
-			this.ensureCompatibleFrameReceiver();
-		}
+		if (!this.compatibleFramesRequested) return;
 		this.compatibleFrameReceiver?.receiveSocketFrame(payload);
 	}
 
@@ -260,6 +293,7 @@ export default class PeerConnection {
 		try {
 			if (this.peer?.isConnected()) {
 				this.peer.send(prepareDataMessageToBoostVideoTrack());
+				return;
 			}
 		} catch {
 			// ignore if DataChannel is not open yet
@@ -268,7 +302,8 @@ export default class PeerConnection {
 	}
 
 	requestCodecFallback(): boolean {
-		if (!this.peer) return false;
+		if (!this.peer || this.compatibleFramesRequested) return false;
+		if (isLegacyIOSOrIPadOS() && !this.peer.isConnected()) return false;
 		const nextMode = getFallbackVideoCodecMode(this.videoCodecMode);
 		if (this.attemptedCodecModes.has(nextMode)) {
 			return false;
@@ -280,64 +315,64 @@ export default class PeerConnection {
 		if (this.peer.isConnected()) {
 			try {
 				this.peer.send(prepareDataMessageToSetVideoCodecMode(nextMode));
+				return true;
 			} catch {
 				// Socket.IO control below will still deliver the switch
 			}
 		}
-		// Always also send via Socket.IO so the request arrives even if DataChannel isn't open
 		this.safeSendSocketControl('SET_VIDEO_CODEC_MODE', { mode: nextMode });
 		return true;
 	}
 
 	requestCompatibleImageFallback(): boolean {
 		if (this.compatibleFramesRequested) return true;
+		this.clearStartupTimer();
 		this.compatibleFramesRequested = true;
+		// An open data channel says nothing about the video decoder. Prefer
+		// compressed AVC to full-size JPEGs when WebKit can play MP4 fragments.
+		this.preferSocket =
+			this.preferSocket ||
+			this.compatFrameChannel?.readyState !== 'open' ||
+			(isLegacyIOSOrIPadOS() && canPlaySocketVideo());
+		this.videoAutoQualityOptimizer.stop();
 		this.ensureCompatibleFrameReceiver();
+		this.startCompatibleFrames();
+		this.safeSendSocketControl('GET_SHARING_SOURCE_TYPE', {});
+		return true;
+	}
 
+	switchToSocketFrames(): void {
+		if (this.preferSocket) return;
+		this.preferSocket = true;
+		if (!this.compatibleFramesRequested) {
+			this.requestCompatibleImageFallback();
+			return;
+		}
+		this.compatibleFrameReceiver?.detachChannel();
+		this.startCompatibleFrames();
+	}
+
+	private startCompatibleFrames(): void {
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
 		const viewportW = Math.max(window.innerWidth || 1024, 640);
 		const viewportH = Math.max(window.innerHeight || 768, 480);
-		const maxWidth = Math.min(1920, Math.round(viewportW * dpr));
-		const maxHeight = Math.min(1200, Math.round(viewportH * dpr));
-		const preferSocket =
-			!this.compatFrameChannel ||
-			this.compatFrameChannel.readyState !== 'open';
-
-		const options = {
-			maxWidth,
-			maxHeight,
-			fps: 20,
-			jpegQuality: 0.85,
-			preferSocket,
-		};
-
-		// Always send via Socket.IO (guaranteed connected even when WebRTC ICE/UDP fails on iPad HTTP LAN!)
-		this.safeSendSocketControl('START_COMPATIBLE_FRAMES', options);
-		this.safeSendSocketControl('GET_SHARING_SOURCE_TYPE', {});
-
-		// Also send via DataChannel when open
-		if (this.peer?.isConnected()) {
-			try {
-				this.peer.send(prepareDataMessageToStartCompatibleFrames(options));
-			} catch {
-				// Socket.IO already delivered START_COMPATIBLE_FRAMES
-			}
-		}
-
-		// If DataChannel was attempted first and no image renders within 1.5s, force Socket.IO delivery
-		if (!preferSocket && this.compatibleSocketEscalationTimer === null) {
-			this.compatibleSocketEscalationTimer = setTimeout(() => {
-				this.compatibleSocketEscalationTimer = null;
-				if (this.compatibleFramesRequested && !this.isUsingCompatibleImages()) {
-					this.safeSendSocketControl('START_COMPATIBLE_FRAMES', {
-						...options,
-						preferSocket: true,
-					});
-				}
-			}, 1500);
-		}
-
-		return true;
+		const legacy = isLegacyIOSOrIPadOS() || this.preferCompatibleImages;
+		// A share can begin in portrait and then rotate into fullscreen.
+		const width = legacy ? Math.max(viewportW, viewportH) : viewportW;
+		// Serialize controls on a single connection. A late duplicated START
+		// from a stalled data channel could otherwise undo socket failover.
+		this.safeSendSocketControl('START_COMPATIBLE_FRAMES', {
+			maxWidth: Math.min(1920, Math.round(width * dpr)),
+			maxHeight: Math.min(1200, Math.round(viewportH * dpr)),
+			fps: 30,
+			jpegQuality: 0.86,
+			h264:
+				legacy &&
+				this.preferSocket &&
+				!this.socketVideoFailed &&
+				canPlaySocketVideo(),
+			preferSocket: this.preferSocket,
+		});
 	}
 
 	async getVideoDecodeStats(): Promise<VideoDecodeStatsSnapshot | null> {
@@ -369,7 +404,19 @@ export default class PeerConnection {
 	private ensureCompatibleFrameReceiver(): void {
 		if (this.compatibleFrameReceiver) return;
 		const receiver = new CompatibleFrameReceiver({
-			channel: this.compatFrameChannel,
+			channel: this.preferSocket ? null : this.compatFrameChannel,
+			onStall: (restart) => {
+				if (this.compatibleFrameReceiver !== receiver) return;
+				if (!restart) this.refreshCompatibleFrames();
+				else if (!this.preferSocket) this.switchToSocketFrames();
+				else if (!this.socketVideoFailed) receiver.disableSocketVideo();
+				else this.startCompatibleFrames();
+			},
+			onVideoFailed: () => {
+				if (this.compatibleFrameReceiver !== receiver) return;
+				this.socketVideoFailed = true;
+				this.startCompatibleFrames();
+			},
 			onSocketFrameAck: (frameId) => {
 				if (this.socket?.connected) {
 					this.socket.emit('COMPAT_FRAME_ACK', { frameId });
@@ -396,16 +443,10 @@ export default class PeerConnection {
 		this.videoAutoQualityOptimizer.stop();
 		if (this.compatibleFramesRequested) {
 			this.safeSendSocketControl('STOP_COMPATIBLE_FRAMES', {});
-			try {
-				this.peer?.send(prepareDataMessageToStopCompatibleFrames());
-			} catch {
-				// ignore if channel already closed
-			}
 		}
-		if (this.compatibleSocketEscalationTimer !== null) {
-			clearTimeout(this.compatibleSocketEscalationTimer);
-			this.compatibleSocketEscalationTimer = null;
-		}
+		this.clearStartupTimer();
+		this.preferSocket = false;
+		this.socketVideoFailed = false;
 		this.compatibleFramesRequested = false;
 		this.compatibleFrameReceiver?.dispose();
 		this.compatibleFrameReceiver = null;
@@ -426,6 +467,7 @@ export default class PeerConnection {
 	}
 
 	destroy() {
+		this.clearStartupTimer();
 		this.videoAutoQualityOptimizer.stop();
 
 		if (this.beforeunloadHandler) {
@@ -485,34 +527,43 @@ export default class PeerConnection {
 		this.compatibleFrameReceiver?.dispose();
 		this.compatibleFrameReceiver = null;
 		this.compatFrameChannel = null;
-		if (this.compatibleSocketEscalationTimer !== null) {
-			clearTimeout(this.compatibleSocketEscalationTimer);
-			this.compatibleSocketEscalationTimer = null;
-		}
+		this.clearStartupTimer();
+		this.preferSocket = false;
+		this.socketVideoFailed = false;
 		this.compatibleFramesRequested = false;
 
 		if (typeof RTCPeerConnection === 'undefined') {
 			console.warn(
-				'[ClientViewer] RTCPeerConnection unavailable; will use compatible Socket.IO image stream.',
+				'[ClientViewer] RTCPeerConnection unavailable; using socket playback.',
 			);
 			return;
 		}
 
 		const maxBitrateKbps = getRecommendedMaxVideoBitrateKbps();
 
-		const peer = new WebRTCPeer({
-			initiator: false,
-			config: { iceServers: [] },
-			videoCodecMode: this.videoCodecMode,
-			remoteOfferTransform: (sdp: string) =>
-				transformVideoCodecSdp(sdp, this.videoCodecMode),
-			sdpTransform: (sdp: string) => {
-				const codecAdapted = transformVideoCodecSdp(sdp, this.videoCodecMode);
-				return setSdpMediaBitrate(codecAdapted, 'video', maxBitrateKbps);
-			},
+		try {
+			this.peer = new WebRTCPeer({
+				initiator: false,
+				config: { iceServers: [] },
+				videoCodecMode: this.videoCodecMode,
+				remoteOfferTransform: (sdp: string) =>
+					transformVideoCodecSdp(sdp, this.videoCodecMode),
+				sdpTransform: (sdp: string) => {
+					const codecAdapted = transformVideoCodecSdp(sdp, this.videoCodecMode);
+					return setSdpMediaBitrate(codecAdapted, 'video', maxBitrateKbps);
+				},
+			});
+		} catch (error) {
+			console.warn(
+				'[ClientViewer] WebRTC unavailable, using compatible images',
+				error,
+			);
+			return;
+		}
+		this.peer.on('close', () => {
+			if (this.socket?.connected && this.partner !== NullUser)
+				this.switchToSocketFrames();
 		});
-
-		this.peer = peer;
 		this.peer.on('error', (e: Error) => {
 			console.error('error in WebRTCPeer happened!', e);
 			// If Socket.IO signaling is still alive, fall back seamlessly to compatible JPEG images

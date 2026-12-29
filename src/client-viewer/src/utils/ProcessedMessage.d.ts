@@ -40,6 +40,7 @@ type AppLanguageMessageWithPayload = {
 };
 
 type ProcessedMessage =
+	| { type: 'COMPATIBLE_FRAMES_REQUIRED'; payload: Record<string, unknown> }
 	| CallUserMessageWithPayload
 	| DeviceDetailsMessageWithPayload
 	| DenyToConnectMessageWithPayload

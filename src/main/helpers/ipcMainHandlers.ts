@@ -51,7 +51,12 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		});
 
 		if (display) {
-			return display.size;
+			// Electron reports logical units. Size desktop capture in pixels
+			// before applying the viewer's resolution cap.
+			return {
+				width: Math.floor(display.size.width * display.scaleFactor),
+				height: Math.floor(display.size.height * display.scaleFactor),
+			};
 		}
 		return undefined;
 	});
@@ -69,7 +74,9 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 					: [DesktopCapturerSourceType.SCREEN];
 
 			if (!isLinuxWaylandSession) {
-				await getDeskreenGlobal().desktopCapturerSourcesService.refreshDesktopCapturerSources();
+				await getDeskreenGlobal().desktopCapturerSourcesService.refreshDesktopCapturerSources(
+					types[0],
+				);
 				if (mode === 'window') {
 					const sources =
 						getDeskreenGlobal().desktopCapturerSourcesService.getAppWindowSources();
@@ -152,6 +159,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		try {
 			const deskreenGlobal = getDeskreenGlobal();
 			if (
+				!deskreenGlobal.connectedDevicesService.isSlotAvailable() ||
 				deskreenGlobal.sharingSessionService
 					.waitingForConnectionSharingSession !== null
 			) {
@@ -427,7 +435,11 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 				return [];
 			}
 			// ensure sources are up to date at request time
-			await getDeskreenGlobal().desktopCapturerSourcesService.refreshDesktopCapturerSources();
+			await getDeskreenGlobal().desktopCapturerSourcesService.refreshDesktopCapturerSources(
+				isEntireScreenToShareChosen
+					? DesktopCapturerSourceType.SCREEN
+					: DesktopCapturerSourceType.WINDOW,
+			);
 
 			if (isEntireScreenToShareChosen === true) {
 				return getDeskreenGlobal()

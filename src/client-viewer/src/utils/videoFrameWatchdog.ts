@@ -103,12 +103,15 @@ export class BlackScreenEscalationTracker {
 		}
 
 		// Phase 2: Mid-stream decoder freeze detection (bytes keep arriving while frames stop presenting)
-		if (frameAdvanced || !receivingBytes) {
+		if (frameAdvanced) {
 			this.freezeStalledSince = undefined;
 			this.requestedStallKeyframe = false;
 			return 'none';
 		}
 
+		// Once there is pending media, gaps in packet delivery cannot
+		// prove that the browser finally presented it.
+		if (!receivingBytes && this.freezeStalledSince === undefined) return 'none';
 		this.freezeStalledSince ??= now;
 		const freezeElapsed = now - this.freezeStalledSince;
 		if (
@@ -184,6 +187,7 @@ export function observeVideoForBlackScreen(
 	let previousPresentedCallbacks = 0;
 	let previousQualityFrames = 0;
 	let previousBytesReceived = 0;
+	let previousDecodedFrames = 0;
 	let confirmedNonBlackPixel = !options.probeBlackPixels;
 
 	const tracker = new BlackScreenEscalationTracker(
@@ -204,7 +208,8 @@ export function observeVideoForBlackScreen(
 		probeContext = probeCanvas.getContext('2d', { willReadFrequently: true });
 	}
 
-	const hasFrameCallback = typeof video.requestVideoFrameCallback === 'function';
+	const hasFrameCallback =
+		typeof video.requestVideoFrameCallback === 'function';
 
 	const onVideoFrame = (): void => {
 		frameCallbackId = null;
@@ -290,13 +295,17 @@ export function observeVideoForBlackScreen(
 				decoderProducedFrame &&
 				confirmedNonBlackPixel;
 
-			const frameAdvanced = hasFrameCallback
-				? callbackAdvanced || qualityAdvanced
-				: qualityAdvanced;
+			const frameAdvanced =
+				hasFrameCallback && presentedCallbacks > 0
+					? callbackAdvanced
+					: qualityAdvanced ||
+						(!qualityFrames &&
+							(stats?.framesDecoded ?? 0) > previousDecodedFrames);
 
 			previousPresentedCallbacks = presentedCallbacks;
 			previousQualityFrames = qualityFrames;
 			if (stats) {
+				previousDecodedFrames = stats.framesDecoded;
 				previousBytesReceived = stats.bytesReceived;
 			}
 

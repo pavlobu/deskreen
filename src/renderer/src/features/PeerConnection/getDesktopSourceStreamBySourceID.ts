@@ -112,6 +112,8 @@ export default async (
 			cap,
 		);
 	} catch (desktopError) {
+		// A closed or inaccessible window must never turn into a display share.
+		if (!sourceID.startsWith('screen:')) throw desktopError;
 		console.warn(
 			'failed to capture desktop stream, retrying with screen source',
 			desktopError,

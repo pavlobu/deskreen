@@ -110,6 +110,7 @@ export default (peerConnection: PeerConnection) => {
 				deviceScreenWidth: window.screen.width,
 				deviceScreenHeight: window.screen.height,
 				preferredCodecMode: peerConnection.videoCodecMode,
+				preferCompatibleImages: peerConnection.preferCompatibleImages,
 			},
 		});
 

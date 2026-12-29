@@ -8,33 +8,29 @@ export default async function createDesktopCapturerStream(
 	try {
 		if (process.env.RUN_MODE === 'test') return;
 
-		const captureOptions = peerConnection.getCaptureOptions();
-
-		if (sourceID.includes(DesktopCapturerSourceType.SCREEN)) {
-			const stream = await getDesktopSourceStreamBySourceID(
-				sourceID,
-				peerConnection.sourceDisplaySize?.width,
-				peerConnection.sourceDisplaySize?.height,
-				0.5,
-				1,
-				captureOptions.minFrameRate,
-				captureOptions.maxFrameRate,
-				captureOptions.cap,
+		const { minFrameRate, maxFrameRate, cap } =
+			peerConnection.getCaptureOptions();
+		const isScreen = sourceID.startsWith(
+			`${DesktopCapturerSourceType.SCREEN}:`,
+		);
+		const size = isScreen ? peerConnection.sourceDisplaySize : undefined;
+		const stream = await getDesktopSourceStreamBySourceID(
+			sourceID,
+			size?.width,
+			size?.height,
+			isScreen ? 0.5 : 1,
+			1,
+			minFrameRate,
+			maxFrameRate,
+			cap,
+		);
+		peerConnection.localStream = stream;
+		const track = stream.getVideoTracks()[0];
+		if (track) {
+			const { width, height, frameRate } = track.getSettings();
+			console.info(
+				`[CE stream] ${isScreen ? 'screen' : 'window'} capture ${width}x${height} target ${frameRate} fps`,
 			);
-			peerConnection.localStream = stream;
-		} else {
-			// when source is app window
-			const stream = await getDesktopSourceStreamBySourceID(
-				sourceID,
-				undefined,
-				undefined,
-				1,
-				1,
-				captureOptions.minFrameRate,
-				captureOptions.maxFrameRate,
-				captureOptions.cap,
-			);
-			peerConnection.localStream = stream;
 		}
 	} catch (e) {
 		console.error(e);

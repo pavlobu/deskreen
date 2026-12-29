@@ -162,6 +162,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run ${{ matrix.build_command }}
 
+      - name: Test CE viewer and streaming stability
+        if: ${{ matrix.build_name == 'linux-x64' }}
+        run: node --test tests/*.test.mjs
+
       - name: Rename Linux update manifest for non-x64
         if: ${{ matrix.platform == 'linux' }}
         run: |

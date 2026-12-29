@@ -12,6 +12,8 @@ type IncomingPeerDataMessage = {
 		maxHeight?: number;
 		fps?: number;
 		jpegQuality?: number;
+		h264?: boolean;
+		preferSocket?: boolean;
 	};
 };
 
@@ -34,18 +36,23 @@ export default async function handlePeerOnData(
 		console.warn('Ignoring malformed peer data message:', error);
 		return;
 	}
+	if (!peerConnection.isCallStarted) return;
 
 	if (dataJSON.type === 'set_video_quality') {
 		const rawMultiplier = Number(dataJSON.payload?.value);
 		if (!Number.isFinite(rawMultiplier) || rawMultiplier <= 0) return;
 
-		const maxVideoQualityMultiplier = Math.min(1, Math.max(0.25, rawMultiplier));
+		const maxVideoQualityMultiplier = Math.min(
+			1,
+			Math.max(0.25, rawMultiplier),
+		);
 		const minVideoQualityMultiplier =
 			maxVideoQualityMultiplier === 1 ? 0.5 : maxVideoQualityMultiplier;
 
 		peerConnection.compatibleFrameSender.setQualityScale(
 			maxVideoQualityMultiplier,
 		);
+		if (peerConnection.compatibleFrameSender.isActive()) return;
 
 		if (
 			!peerConnection.desktopCapturerSourceID.includes(
@@ -132,32 +139,30 @@ export default async function handlePeerOnData(
 	}
 
 	if (dataJSON.type === 'start_compatible_frames') {
+		peerConnection.peer?.setVideoSending(false);
 		peerConnection.compatibleFrameSender.attachSocket(peerConnection.socket);
 		peerConnection.compatibleFrameSender.start(peerConnection.localStream, {
 			maxWidth: dataJSON.payload?.maxWidth,
 			maxHeight: dataJSON.payload?.maxHeight,
 			fps: dataJSON.payload?.fps,
 			jpegQuality: dataJSON.payload?.jpegQuality,
-			preferSocket: Boolean(
-				(dataJSON.payload as { preferSocket?: boolean } | undefined)
-					?.preferSocket,
-			),
+			h264: dataJSON.payload?.h264 === true,
+			preferSocket: Boolean(dataJSON.payload?.preferSocket),
 		});
 		return;
 	}
 
 	if (dataJSON.type === 'refresh_compatible_frames') {
+		if (!peerConnection.compatibleFrameSender.isActive()) return;
 		peerConnection.compatibleFrameSender.attachSocket(peerConnection.socket);
 		peerConnection.compatibleFrameSender.refresh(peerConnection.localStream, {
-			preferSocket: Boolean(
-				(dataJSON.payload as { preferSocket?: boolean } | undefined)
-					?.preferSocket,
-			),
+			preferSocket: Boolean(dataJSON.payload?.preferSocket),
 		});
 		return;
 	}
 
 	if (dataJSON.type === 'stop_compatible_frames') {
 		peerConnection.compatibleFrameSender.stop();
+		peerConnection.peer?.setVideoSending(true);
 	}
 }

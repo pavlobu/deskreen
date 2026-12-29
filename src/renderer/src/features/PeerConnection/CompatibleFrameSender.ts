@@ -1,12 +1,12 @@
 /**
- * Host-side compatible JPEG frame streamer (pure browser JS APIs in Electron's helper renderer).
+ * Host-side H.264 socket and JPEG fallback streamer in Electron's helper renderer.
  *
  * Stays 100% idle unless a viewing device explicitly requests compatible frames
  * (automatically triggered when WebRTC <video> stays black, fails to decode, or
  * ICE/DataChannel cannot connect on HTTP LAN — such as iPadOS 17 Safari / CriOS
  * and legacy browsers).
  *
- * Deadlock-free capture pipeline (works even in hidden show:false Electron windows):
+ * Capture pipeline for hidden Electron helper windows:
  *   1. MediaStreamTrackProcessor (WebCodecs VideoFrame) — NEVER combined with
  *      ImageCapture on the same track so grabFrame() can never deadlock it!
  *      Caches the last painted canvas frame so refresh requests can re-emit
@@ -15,11 +15,8 @@
  *      always guarded by a hard timeout).
  *   3. Hidden <video> element fallback.
  *
- * Hard safety invariants:
- *   - Every async step (grabFrame, toBlob) is bounded by a timeout
- *   - Stuck-encoding watchdog resets `encoding` if anything ever stalls > 2000ms
- *   - `refresh()` immediately unsticks Socket.IO backpressure, re-emits the current
- *     frame, and restarts track capture if the reader ended.
+ * The session owns the capture track. Refresh and transport failover can
+ * replace a stalled reader without ending the share.
  */
 
 import type { Socket } from 'socket.io-client';
@@ -27,6 +24,7 @@ import {
 	COMPAT_FRAME_MAX_CHUNK_PAYLOAD,
 	encodeCompatibleFrameChunks,
 } from '../../../../shared/webrtc/compatibleFrameProtocol';
+import SocketH264Encoder from './SocketH264Encoder';
 
 export interface CompatibleFrameStreamOptions {
 	maxWidth?: number;
@@ -34,6 +32,7 @@ export interface CompatibleFrameStreamOptions {
 	fps?: number;
 	jpegQuality?: number;
 	preferSocket?: boolean;
+	h264?: boolean;
 }
 
 interface WebCodecsVideoFrame {
@@ -64,7 +63,12 @@ const DEFAULT_MAX_WIDTH = 1920;
 const DEFAULT_MAX_HEIGHT = 1200;
 const DEFAULT_FPS = 20;
 const DEFAULT_JPEG_QUALITY = 0.85;
-const MAX_DATACHANNEL_BUFFERED_BYTES = 512 * 1024;
+const MAX_DATACHANNEL_BUFFERED_BYTES = 128 * 1024;
+// Permit overlap between encode, Wi-Fi delivery and browser decode. Cap both
+// frames and bytes so a slow viewer never builds up seconds of stale video.
+const SOCKET_WINDOW = 4;
+const MAX_SOCKET_BUFFERED_BYTES = 512 * 1024;
+const READER_IDLE_MS = 2500;
 const SOCKET_ACK_TIMEOUT_MS = 1000;
 const ASYNC_OP_TIMEOUT_MS = 1000;
 const ENCODING_STUCK_TIMEOUT_MS = 2000;
@@ -125,15 +129,22 @@ export default class CompatibleFrameSender {
 
 	private encodingStartedAt = 0;
 
+	private generation = 0;
+
+	private lastReadAt = 0;
+
 	private preferSocket = false;
 
-	private socketFrameInFlight = false;
+	private readonly inFlight = new Map<
+		number,
+		{ sentAt: number; bytes: number }
+	>();
 
-	private socketFrameSentAt = 0;
-
-	private lastAckedFrameId = 0;
+	private h264: SocketH264Encoder | null = null;
 
 	private frameId = 0;
+	private sampleStart = 0;
+	private sampleFirstId = 0;
 
 	private maxWidth = DEFAULT_MAX_WIDTH;
 
@@ -161,10 +172,12 @@ export default class CompatibleFrameSender {
 	}
 
 	ackSocketFrame(frameId?: number): void {
-		if (typeof frameId === 'number' && frameId >= this.lastAckedFrameId) {
-			this.lastAckedFrameId = frameId;
-		}
-		this.socketFrameInFlight = false;
+		// Delayed or duplicate ACKs release only their own slot.
+		if (frameId !== undefined) this.inFlight.delete(frameId);
+	}
+
+	isActive(): boolean {
+		return this.active;
 	}
 
 	/**
@@ -176,32 +189,23 @@ export default class CompatibleFrameSender {
 		stream: MediaStream | null,
 		options?: CompatibleFrameStreamOptions,
 	): void {
-		this.stream = stream ?? this.stream;
+		if (!this.active) return;
+		if (stream) this.setStream(stream);
+		this.h264?.requestKey();
 		if (typeof options?.preferSocket === 'boolean') {
 			this.preferSocket = options.preferSocket;
 		}
-		this.socketFrameInFlight = false;
-		this.encoding = false;
-		this.encodingStartedAt = 0;
 		this.forceEmitCachedCanvas = true;
-
-		if (!this.active) {
-			this.start(this.stream, options);
-			return;
-		}
-
-		// If the capture pipeline went down or track changed, rebind cleanly
-		const track = this.stream?.getVideoTracks()[0] ?? null;
-		const captureMissing =
-			!this.processorReader && !this.imageCapture && !this.video;
+		// read() can remain pending indefinitely without rejecting or returning
+		// done. Keep the cached desktop for a static source while rebinding.
 		if (
 			this.stream &&
-			(captureMissing || (track && track.id !== this.boundTrackId))
+			this.processorReader &&
+			Date.now() - this.lastReadAt >= READER_IDLE_MS
 		) {
 			this.stopTrackCapture();
-			this.startTrackCapture(this.stream);
+			this.ensureFallbackVideo(this.stream);
 		}
-
 		void this.captureAndSendFrame();
 	}
 
@@ -213,6 +217,7 @@ export default class CompatibleFrameSender {
 			return;
 		}
 		this.stopTrackCapture();
+		this.hasPaintedCanvas = false;
 		if (stream) {
 			this.startTrackCapture(stream);
 		}
@@ -230,7 +235,10 @@ export default class CompatibleFrameSender {
 	): void {
 		this.stream = stream ?? this.stream;
 		if (options?.maxWidth && Number.isFinite(options.maxWidth)) {
-			this.maxWidth = Math.min(1920, Math.max(480, Math.round(options.maxWidth)));
+			this.maxWidth = Math.min(
+				1920,
+				Math.max(480, Math.round(options.maxWidth)),
+			);
 		}
 		if (options?.maxHeight && Number.isFinite(options.maxHeight)) {
 			this.maxHeight = Math.min(
@@ -249,7 +257,37 @@ export default class CompatibleFrameSender {
 		}
 
 		this.active = true;
-		this.socketFrameInFlight = false;
+		this.sampleStart = Date.now();
+		this.sampleFirstId = this.frameId;
+		this.inFlight.clear();
+		this.h264?.close();
+		this.h264 = null;
+		if (
+			this.preferSocket &&
+			options?.h264 &&
+			typeof VideoEncoder === 'function'
+		) {
+			this.h264 = new SocketH264Encoder(
+				(data) => this.sendSocketFrame(data, 'h264'),
+				() => {
+					this.h264?.close();
+					this.h264 = null;
+					this.forceEmitCachedCanvas = true;
+				},
+			);
+		}
+		console.info(
+			'[CE stream] fallback limits',
+			this.maxWidth,
+			this.maxHeight,
+			this.fps,
+			this.h264
+				? 'socket H.264'
+				: this.preferSocket
+					? 'socket JPEG'
+					: 'RTC JPEG',
+		);
+		this.generation++;
 		this.encoding = false;
 		this.encodingStartedAt = 0;
 		this.forceEmitCachedCanvas = true;
@@ -268,7 +306,7 @@ export default class CompatibleFrameSender {
 		if (this.timer !== null) {
 			clearInterval(this.timer);
 		}
-		const intervalMs = Math.max(33, Math.round(1000 / this.fps));
+		const intervalMs = Math.floor(1000 / this.fps);
 		this.timer = setInterval(() => {
 			void this.captureAndSendFrame();
 		}, intervalMs);
@@ -284,7 +322,9 @@ export default class CompatibleFrameSender {
 		}
 		this.encoding = false;
 		this.encodingStartedAt = 0;
-		this.socketFrameInFlight = false;
+		this.inFlight.clear();
+		this.h264?.close();
+		this.h264 = null;
 		this.hasPaintedCanvas = false;
 		this.forceEmitCachedCanvas = false;
 		this.stopTrackCapture();
@@ -295,6 +335,7 @@ export default class CompatibleFrameSender {
 	dispose(): void {
 		this.stop();
 		this.channel = null;
+		this.socket = null;
 		this.stream = null;
 	}
 
@@ -322,6 +363,7 @@ export default class CompatibleFrameSender {
 				const processor = new globalObj.MediaStreamTrackProcessor({ track });
 				const reader = processor.readable.getReader();
 				this.processorReader = reader;
+				this.lastReadAt = Date.now();
 				void this.pumpTrackProcessor(reader);
 				return;
 			} catch (error) {
@@ -362,6 +404,7 @@ export default class CompatibleFrameSender {
 				}
 				this.latestVideoFrame?.close();
 				this.latestVideoFrame = value;
+				this.lastReadAt = Date.now();
 			}
 		} catch (error) {
 			if (this.active && this.processorReader === reader) {
@@ -378,6 +421,7 @@ export default class CompatibleFrameSender {
 	}
 
 	private ensureFallbackVideo(stream: MediaStream): void {
+		this.boundTrackId = stream.getVideoTracks()[0]?.id ?? null;
 		if (!this.video) {
 			const video = document.createElement('video');
 			video.muted = true;
@@ -403,6 +447,8 @@ export default class CompatibleFrameSender {
 	}
 
 	private stopTrackCapture(): void {
+		this.generation++;
+		this.encoding = false;
 		this.boundTrackId = null;
 		const reader = this.processorReader;
 		this.processorReader = null;
@@ -439,9 +485,16 @@ export default class CompatibleFrameSender {
 		}
 
 		if (this.socket?.connected) {
+			const now = Date.now();
+			let buffered = 0;
+			for (const [id, frame] of this.inFlight) {
+				if (now - frame.sentAt >= SOCKET_ACK_TIMEOUT_MS)
+					this.inFlight.delete(id);
+				else buffered += frame.bytes;
+			}
 			if (
-				this.socketFrameInFlight &&
-				Date.now() - this.socketFrameSentAt < SOCKET_ACK_TIMEOUT_MS
+				this.inFlight.size >= SOCKET_WINDOW ||
+				buffered >= MAX_SOCKET_BUFFERED_BYTES
 			) {
 				return null;
 			}
@@ -451,12 +504,37 @@ export default class CompatibleFrameSender {
 		return null;
 	}
 
+	private sendSocketFrame(data: ArrayBuffer, format: 'h264' | 'jpeg'): void {
+		if (!this.active || !this.socket?.connected || !this.canvas) return;
+		const frameId = ++this.frameId;
+		const elapsed = Date.now() - this.sampleStart;
+		if (elapsed >= 10000) {
+			const fps = (((frameId - this.sampleFirstId) * 1000) / elapsed).toFixed(
+				1,
+			);
+			console.info(
+				`[CE stream] socket ${format} ${this.canvas.width}x${this.canvas.height} ${fps} fps sent`,
+			);
+			this.sampleFirstId = frameId;
+			this.sampleStart = Date.now();
+		}
+		this.inFlight.set(frameId, { sentAt: Date.now(), bytes: data.byteLength });
+		this.socket.emit('COMPAT_FRAME', {
+			frameId,
+			format,
+			width: this.canvas.width,
+			height: this.canvas.height,
+			data,
+		});
+	}
+
 	private computeTargetSize(
 		sourceWidth: number,
 		sourceHeight: number,
 	): { width: number; height: number } {
-		const scaledCapWidth = Math.max(320, this.maxWidth * this.qualityScale);
-		const scaledCapHeight = Math.max(240, this.maxHeight * this.qualityScale);
+		const scale = this.qualityScale;
+		const scaledCapWidth = Math.max(320, this.maxWidth * scale);
+		const scaledCapHeight = Math.max(240, this.maxHeight * scale);
 		const ratio = Math.min(
 			1,
 			scaledCapWidth / sourceWidth,
@@ -474,6 +552,7 @@ export default class CompatibleFrameSender {
 	} | null> {
 		const canvas = this.canvas;
 		const context = this.context;
+		const generation = this.generation;
 		if (!canvas || !context) return null;
 
 		// Tier 1: WebCodecs VideoFrame (newest frame pushed by MediaStreamTrackProcessor)
@@ -485,7 +564,10 @@ export default class CompatibleFrameSender {
 				const srcH = frame.displayHeight || frame.codedHeight || 0;
 				if (srcW > 0 && srcH > 0) {
 					const target = this.computeTargetSize(srcW, srcH);
-					if (canvas.width !== target.width || canvas.height !== target.height) {
+					if (
+						canvas.width !== target.width ||
+						canvas.height !== target.height
+					) {
 						canvas.width = target.width;
 						canvas.height = target.height;
 					}
@@ -514,6 +596,7 @@ export default class CompatibleFrameSender {
 					ASYNC_OP_TIMEOUT_MS,
 				);
 				try {
+					if (this.generation !== generation) return null;
 					if (bitmap.width > 0 && bitmap.height > 0) {
 						const target = this.computeTargetSize(bitmap.width, bitmap.height);
 						if (
@@ -532,7 +615,9 @@ export default class CompatibleFrameSender {
 					bitmap.close();
 				}
 			} catch {
-				// Ignore transient grabFrame timeout; next tick or cached canvas will handle it
+				if (this.generation !== generation) return null;
+				this.imageCapture = null;
+				if (this.stream) this.ensureFallbackVideo(this.stream);
 			}
 		}
 
@@ -573,12 +658,19 @@ export default class CompatibleFrameSender {
 
 	private async captureAndSendFrame(): Promise<void> {
 		if (!this.active) return;
+		if (
+			this.processorReader &&
+			!this.latestVideoFrame &&
+			!this.forceEmitCachedCanvas
+		)
+			return;
 
 		// Watchdog: never let a wedged async operation freeze the sender permanently
 		if (this.encoding) {
 			if (Date.now() - this.encodingStartedAt < ENCODING_STUCK_TIMEOUT_MS) {
 				return;
 			}
+			this.generation++;
 			this.encoding = false;
 		}
 
@@ -586,25 +678,30 @@ export default class CompatibleFrameSender {
 		if (!transport) return;
 
 		this.encoding = true;
+		const generation = this.generation;
 		this.encodingStartedAt = Date.now();
 		try {
 			const target = await this.drawLatestSourceToCanvas();
-			if (!target || !this.active || !this.canvas) return;
+			if (!target || this.generation !== generation || !this.canvas) return;
 
 			const activeCanvas = this.canvas;
+			if (transport === 'socket' && this.h264) {
+				this.h264.encode(activeCanvas);
+				return;
+			}
 			const blob = await withTimeout(
 				new Promise<Blob | null>((resolve) => {
 					activeCanvas.toBlob(resolve, 'image/jpeg', this.jpegQuality);
 				}),
 				ASYNC_OP_TIMEOUT_MS,
 			);
-			if (!blob || !this.active) return;
+			if (!blob || this.generation !== generation) return;
 
-			const arrayBuffer = await blob.arrayBuffer();
-			if (!this.active) return;
-
-			this.frameId += 1;
-			const currentFrameId = this.frameId;
+			const arrayBuffer = await withTimeout(
+				blob.arrayBuffer(),
+				ASYNC_OP_TIMEOUT_MS,
+			);
+			if (this.generation !== generation) return;
 
 			if (
 				transport === 'datachannel' &&
@@ -613,7 +710,7 @@ export default class CompatibleFrameSender {
 			) {
 				const chunks = encodeCompatibleFrameChunks(
 					new Uint8Array(arrayBuffer),
-					currentFrameId,
+					++this.frameId,
 					target.width,
 					target.height,
 					COMPAT_FRAME_MAX_CHUNK_PAYLOAD,
@@ -625,20 +722,11 @@ export default class CompatibleFrameSender {
 				return;
 			}
 
-			if (this.socket?.connected) {
-				this.socketFrameInFlight = true;
-				this.socketFrameSentAt = Date.now();
-				this.socket.emit('COMPAT_FRAME', {
-					frameId: currentFrameId,
-					width: target.width,
-					height: target.height,
-					data: arrayBuffer,
-				});
-			}
+			this.sendSocketFrame(arrayBuffer, 'jpeg');
 		} catch (error) {
 			console.warn('[CompatibleFrameSender] Frame capture error:', error);
 		} finally {
-			this.encoding = false;
+			if (this.generation === generation) this.encoding = false;
 		}
 	}
 }

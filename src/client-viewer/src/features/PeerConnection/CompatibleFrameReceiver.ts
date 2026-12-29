@@ -2,23 +2,26 @@
  * Viewer-side compatible direct-image receiver (modeled on Deskreen Pro's RawFrameReceiver
  * directImages mode).
  *
- * Accepts JPEG frames from EITHER:
+ * Plays H.264 fragments via MediaSource when available. JPEG fallback accepts:
  *   - WebRTC binary DataChannel ('deskreen-compat-frames'), OR
  *   - Socket.IO binary ('COMPAT_FRAME' event with 'COMPAT_FRAME_ACK' backpressure)
  *
- * Renders directly into an HTMLDivElement > HTMLImageElement surface via object URLs,
- * completely bypassing <video>, VideoToolbox, MediaSource, WebRTC ICE/UDP issues, and
- * WebKit's createImageBitmap bugs. Includes a stuck-decode watchdog and explicit
- * `recover()` hook so fullscreen transitions and Play/Pause toggles can never freeze it.
+ * Both paths share a surface, presentation watchdog and recovery controls.
+ * A decoder error switches to JPEG without replacing the mounted surface.
  */
 
 import {
 	CompatibleFrameAssembler,
-	type AssembledCompatibleFrame,
+	COMPAT_FRAME_MAX_BYTES,
 } from '../../../../shared/webrtc/compatibleFrameProtocol';
-import { decodeImageElement, releaseImageElement } from '../../utils/decodeImage';
+import {
+	decodeImageElement,
+	releaseImageElement,
+} from '../../utils/decodeImage';
+import SocketVideoPlayer from './SocketVideoPlayer';
 
 export interface SocketCompatFramePayload {
+	format?: 'h264' | 'jpeg';
 	frameId?: number;
 	width?: number;
 	height?: number;
@@ -29,9 +32,18 @@ export interface CompatibleFrameReceiverOptions {
 	channel?: RTCDataChannel | null;
 	onSurfaceReady: (surface: HTMLDivElement) => void;
 	onSocketFrameAck?: (frameId: number) => void;
+	onStall?: (restart: boolean) => void;
+	onVideoFailed?: () => void;
 }
 
 const DECODE_STUCK_TIMEOUT_MS = 2000;
+const PROGRESS_TIMEOUT_MS = 2500;
+
+type PendingFrame = {
+	frameId: number;
+	bytes: Uint8Array<ArrayBuffer> | Blob;
+	socket?: boolean;
+};
 
 function toArrayBufferBytes(
 	data: SocketCompatFramePayload['data'],
@@ -45,11 +57,7 @@ function toArrayBufferBytes(
 		copy.set(data);
 		return copy;
 	}
-	if (
-		typeof data === 'object' &&
-		'data' in data &&
-		Array.isArray(data.data)
-	) {
+	if (typeof data === 'object' && 'data' in data && Array.isArray(data.data)) {
 		const copy = new Uint8Array(new ArrayBuffer(data.data.length));
 		copy.set(data.data);
 		return copy;
@@ -68,11 +76,23 @@ export default class CompatibleFrameReceiver {
 
 	private surface: HTMLDivElement | null = null;
 
+	private player: SocketVideoPlayer | null = null;
+	private videoFailed = false;
+	private readonly onVideoFailed?: () => void;
+
 	private displayedImage: HTMLImageElement | null = null;
 
 	private latestImage: HTMLImageElement | null = null;
 
-	private pendingFrame: AssembledCompatibleFrame | null = null;
+	private pendingFrame: PendingFrame | null = null;
+
+	private progressTimer?: ReturnType<typeof setInterval>;
+
+	private lastProgressAt = Date.now();
+
+	private awaitingRefresh = false;
+
+	private blobQueue: Promise<void> = Promise.resolve();
 
 	private decoding = false;
 
@@ -87,57 +107,106 @@ export default class CompatibleFrameReceiver {
 	private surfacePublished = false;
 
 	constructor(options: CompatibleFrameReceiverOptions) {
+		this.onVideoFailed = options.onVideoFailed;
 		this.onSurfaceReady = options.onSurfaceReady;
 		this.onSocketFrameAck = options.onSocketFrameAck;
 		if (options.channel) {
 			this.attachChannel(options.channel);
 		}
+		if (options.onStall) {
+			// A stalled channel can still report "open". Only publishing a
+			// decoded image counts as progress. Probe static desktops first.
+			this.progressTimer = setInterval(() => {
+				if (this.paused || document.hidden) {
+					this.noteProgress();
+					return;
+				}
+				if (Date.now() - this.lastProgressAt < PROGRESS_TIMEOUT_MS) return;
+				const restart = this.awaitingRefresh;
+				this.lastProgressAt = Date.now();
+				this.awaitingRefresh = !restart;
+				options.onStall?.(restart);
+			}, 500);
+		}
+	}
+
+	private noteProgress(): void {
+		this.lastProgressAt = Date.now();
+		this.awaitingRefresh = false;
 	}
 
 	attachChannel(channel: RTCDataChannel): void {
 		if (this.disposed || this.channel === channel) return;
-		if (this.channel) {
-			this.channel.removeEventListener('message', this.handleMessage);
-		}
+		this.detachChannel();
 		this.channel = channel;
 		this.channel.binaryType = 'arraybuffer';
 		this.channel.addEventListener('message', this.handleMessage);
 	}
 
+	detachChannel(): void {
+		this.channel?.removeEventListener('message', this.handleMessage);
+		this.channel = null;
+		this.pendingFrame = null;
+		this.recover();
+	}
+
 	receiveSocketFrame(payload: SocketCompatFramePayload): void {
 		if (this.disposed || !payload) return;
 		const frameId = Number(payload.frameId ?? 0);
-		const width = Number(payload.width ?? 0);
-		const height = Number(payload.height ?? 0);
-
-		if (payload.data instanceof Blob) {
-			void payload.data.arrayBuffer().then((buffer) => {
-				if (this.disposed) return;
-				this.enqueueCompleteFrame({
-					frameId,
-					width,
-					height,
-					bytes: new Uint8Array(buffer),
-				});
-				this.onSocketFrameAck?.(frameId);
-			});
+		if (payload.format === 'h264') {
+			if (this.videoFailed) return;
+			const bytes = toArrayBufferBytes(payload.data);
+			if (!bytes?.length || bytes.byteLength > COMPAT_FRAME_MAX_BYTES) {
+				this.disableSocketVideo();
+				return;
+			}
+			try {
+				if (!this.player) {
+					this.player = new SocketVideoPlayer(
+						(id) => this.ackSocketFrame(id),
+						() => this.noteProgress(),
+						() => this.disableSocketVideo(),
+					);
+					this.player.setPaused(this.paused);
+					this.showElement(this.player.video);
+				}
+				this.player.push(frameId, bytes);
+			} catch {
+				this.disableSocketVideo();
+			}
 			return;
 		}
+		this.player?.dispose();
+		this.player = null;
+		// A socket message is already a complete JPEG. Keep WebKit Blobs
+		// intact so asynchronous FileReader calls can't reorder whole frames.
+		const bytes =
+			payload.data instanceof Blob
+				? payload.data
+				: toArrayBufferBytes(payload.data);
+		if (!bytes) return;
+		const size = bytes instanceof Blob ? bytes.size : bytes.byteLength;
+		if (!size || size > COMPAT_FRAME_MAX_BYTES) return;
+		this.enqueueCompleteFrame({ frameId, bytes, socket: true });
+	}
 
-		const bytes = toArrayBufferBytes(payload.data);
-		if (!bytes || bytes.byteLength === 0) return;
+	private ackSocketFrame(frameId: number): void {
+		if (!this.disposed) this.onSocketFrameAck?.(frameId);
+	}
 
-		this.enqueueCompleteFrame({
-			frameId,
-			width,
-			height,
-			bytes,
-		});
-		this.onSocketFrameAck?.(frameId);
+	disableSocketVideo(): void {
+		if (this.disposed || this.videoFailed) return;
+		this.videoFailed = true;
+		this.player?.dispose();
+		this.player = null;
+		this.onVideoFailed?.();
 	}
 
 	setPaused(paused: boolean): void {
+		this.noteProgress();
 		this.paused = paused;
+		this.player?.setPaused(paused);
+		if (this.player) return;
 		if (!paused) {
 			this.displayLatestImage();
 			if (this.pendingFrame) {
@@ -152,6 +221,11 @@ export default class CompatibleFrameReceiver {
 	 */
 	recover(): void {
 		if (this.disposed) return;
+		if (this.player) {
+			this.player.setPaused(this.paused);
+			return;
+		}
+		this.blobQueue = Promise.resolve();
 		this.decodeGeneration += 1;
 		this.decoding = false;
 		this.decodingStartedAt = 0;
@@ -171,6 +245,9 @@ export default class CompatibleFrameReceiver {
 	dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
+		this.player?.dispose();
+		this.player = null;
+		clearInterval(this.progressTimer);
 		this.decodeGeneration += 1;
 		if (this.channel) {
 			this.channel.removeEventListener('message', this.handleMessage);
@@ -196,11 +273,18 @@ export default class CompatibleFrameReceiver {
 			return;
 		}
 		if (event.data instanceof Blob) {
-			void event.data.arrayBuffer().then((buffer) => {
-				if (!this.disposed) {
-					this.processChunk(buffer);
-				}
-			});
+			const blob = event.data;
+			const generation = this.decodeGeneration;
+			// Some old WebKit versions deliver Blobs despite binaryType.
+			// Parallel FileReader callbacks can otherwise reorder the chunks.
+			this.blobQueue = this.blobQueue
+				.then(async () => {
+					if (this.disposed || generation !== this.decodeGeneration) return;
+					const buffer = await blob.arrayBuffer();
+					if (!this.disposed && generation === this.decodeGeneration)
+						this.processChunk(buffer);
+				})
+				.catch(() => this.assembler.reset());
 		}
 	};
 
@@ -210,8 +294,10 @@ export default class CompatibleFrameReceiver {
 		this.enqueueCompleteFrame(assembled);
 	}
 
-	private enqueueCompleteFrame(frame: AssembledCompatibleFrame): void {
+	private enqueueCompleteFrame(frame: PendingFrame): void {
 		// Always keep only the newest complete frame so slow devices never accumulate lag
+		if (this.pendingFrame?.socket)
+			this.ackSocketFrame(this.pendingFrame.frameId);
 		this.pendingFrame = frame;
 		void this.decodeLoop();
 	}
@@ -239,40 +325,32 @@ export default class CompatibleFrameReceiver {
 				const frame = this.pendingFrame;
 				this.pendingFrame = null;
 				this.decodingStartedAt = Date.now();
-				const blob = new Blob([frame.bytes], { type: 'image/jpeg' });
+				const blob =
+					frame.bytes instanceof Blob
+						? frame.bytes.slice(0, frame.bytes.size, 'image/jpeg')
+						: new Blob([frame.bytes], { type: 'image/jpeg' });
 				let image: HTMLImageElement;
 				try {
 					image = await decodeImageElement(blob);
 				} catch {
+					if (frame.socket) this.ackSocketFrame(frame.frameId);
 					continue;
 				}
 				if (this.disposed || this.decodeGeneration !== generation) {
 					releaseImageElement(image);
+					if (frame.socket) this.ackSocketFrame(frame.frameId);
 					return;
 				}
 				image.alt = '';
 				image.draggable = false;
-				image.style.position = 'absolute';
-				image.style.top = '0';
-				image.style.right = '0';
-				image.style.bottom = '0';
-				image.style.left = '0';
-				image.style.width = '100%';
-				image.style.height = '100%';
-				image.style.objectFit = 'contain';
-				image.style.display = 'block';
-				if (frame.width > 0) {
-					image.dataset.sourceWidth = String(frame.width);
-				}
-				if (frame.height > 0) {
-					image.dataset.sourceHeight = String(frame.height);
-				}
 
 				if (this.latestImage && this.latestImage !== this.displayedImage) {
 					releaseImageElement(this.latestImage);
 				}
 				this.latestImage = image;
 				this.displayLatestImage();
+				// Pace socket delivery by decode throughput, not the network alone.
+				if (frame.socket) this.ackSocketFrame(frame.frameId);
 			}
 		} finally {
 			if (this.decodeGeneration === generation) {
@@ -293,14 +371,19 @@ export default class CompatibleFrameReceiver {
 
 		const nextImage = this.latestImage;
 		const previousImage = this.displayedImage;
+		this.showElement(nextImage);
+		this.noteProgress();
+		this.displayedImage = nextImage;
+		releaseImageElement(previousImage);
+	}
+
+	private showElement(element: HTMLImageElement | HTMLVideoElement): void {
 		if (!this.surface) {
 			this.surface = document.createElement('div');
 			this.surface.className = 'vw-compat-image-surface';
 		}
 
-		this.surface.replaceChildren(nextImage);
-		this.displayedImage = nextImage;
-		releaseImageElement(previousImage);
+		this.surface.replaceChildren(element);
 
 		if (!this.surfacePublished) {
 			this.surfacePublished = true;
