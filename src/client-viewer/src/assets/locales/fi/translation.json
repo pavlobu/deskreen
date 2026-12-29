@@ -67,5 +67,16 @@
 	"Data goes to: Google Analytics. See their privacy policy.": "Tiedot lähetetään: Google Analytics. Tutustu heidän tietosuojakäytäntöönsä.",
 	"Accept": "Hyväksy",
 	"Disagree": "Hylkää",
-	"re-initiate-connection": "Käynnistä yhteys uudelleen"
+	"re-initiate-connection": "Käynnistä yhteys uudelleen",
+	"Data goes to: Google Analytics. See": "Tiedot lähetetään: Google Analytics. Katso",
+	"vw-default-player-desc": "Käytä selaimen omaa videosoitinta (suositeltu iPadille, iPhonelle ja vanhemmille laitteille).",
+	"vw-exit-fullscreen": "Poistu",
+	"vw-fullscreen": "Koko näyttö",
+	"vw-hide-bar": "Piilota palkki",
+	"vw-language": "Kieli",
+	"vw-menu": "Valikko",
+	"vw-quality": "Videon laatu",
+	"vw-quality-window-note": "Laadun valinta on käytettävissä koko näyttöä jaettaessa.",
+	"vw-show-bar": "Näytä säätimet",
+	"vw-tap-to-start": "Napauta aloittaaksesi toiston"
 }

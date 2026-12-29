@@ -19,8 +19,11 @@ export default (params: CreatePeerConnectionUseEffectParams) => {
 		setPeer,
 	} = params;
 
-	// return the effect function
 	return () => {
+		let createdPeer: PeerConnection | undefined;
+		let stepTimeout: ReturnType<typeof setTimeout> | undefined;
+		let showPromptTimeout: ReturnType<typeof setTimeout> | undefined;
+
 		if (!peer) {
 			if (connectionRoomId === '') {
 				return;
@@ -29,13 +32,10 @@ export default (params: CreatePeerConnectionUseEffectParams) => {
 				setMyDeviceDetails,
 				() => {
 					setConnectionIconType(ConnectionIcon.FEED_SUBSCRIBED);
-
-					setIsShownTextPrompt(false);
 					setIsShownTextPrompt(true);
 					setPromptStep(2);
 
-					setTimeout(() => {
-						setIsShownTextPrompt(false);
+					stepTimeout = setTimeout(() => {
 						setIsShownTextPrompt(true);
 						setPromptStep(3);
 					}, 2000);
@@ -46,24 +46,27 @@ export default (params: CreatePeerConnectionUseEffectParams) => {
 				setIsErrorDialogOpen,
 			);
 
-			const _peer = new PeerConnection(
+			createdPeer = new PeerConnection(
 				connectionRoomId,
 				setUrl,
 				new VideoAutoQualityOptimizer(),
 				UIHandler,
 			);
 
-			setPeer(_peer);
+			setPeer(createdPeer);
 
-			setTimeout(() => {
+			showPromptTimeout = setTimeout(() => {
 				setIsShownTextPrompt(true);
 			}, 100);
 		}
 
-		// return cleanup function - cleanup when connectionRoomId changes or component unmounts
+		// Clean up the exact peer instance created by this effect (prevents React 19 StrictMode zombie sockets/peers)
 		return () => {
-			if (peer) {
-				peer.destroy();
+			if (stepTimeout) clearTimeout(stepTimeout);
+			if (showPromptTimeout) clearTimeout(showPromptTimeout);
+			const peerToDestroy = createdPeer ?? peer;
+			if (peerToDestroy) {
+				peerToDestroy.destroy();
 				setPeer(undefined);
 			}
 		};

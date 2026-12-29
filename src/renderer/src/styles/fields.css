@@ -1,0 +1,92 @@
+/* Fields: text input, prefix/suffix field, search, dropdown trigger and list, copy field, address pill. */
+.dk-field {
+	display: flex; align-items: center; gap: var(--space-10);
+	width: 100%; height: 42px; padding: 0 var(--space-14);
+	border: 1px solid var(--border-strong); border-radius: var(--radius-10);
+	background: var(--input-bg); color: var(--text);
+	font-size: var(--fs-body);
+	transition: border-color var(--dur-base), box-shadow var(--dur-base);
+}
+input.dk-field { outline: none; }
+.dk-field:hover { border-color: rgba(var(--pri-rgb), .45); }
+.dk-field:is(:focus, :focus-within) { border-color: var(--pri); box-shadow: 0 0 0 4px rgba(var(--pri-rgb), .16); outline: none; }
+.dk-field:is(.is-invalid, [aria-invalid="true"]), .dk-field:has([aria-invalid="true"]) { border-color: var(--err); box-shadow: 0 0 0 4px rgba(var(--err-rgb), .14); }
+.dk-field::placeholder, .dk-field input::placeholder { color: var(--text-3); opacity: 1; }
+.dk-field--sm { height: 36px; font-size: var(--fs-small); padding: 0 var(--space-12); }
+.dk-field__input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; }
+.dk-field__input:focus-visible { outline: none; }
+.dk-field__affix { flex: none; color: var(--text-3); font-family: var(--font-mono); font-size: .92em; }
+.dk-field--affix { cursor: text; gap: 0; }
+.dk-field--affix .dk-field__input { padding: 0 2px; }
+
+.dk-search { color: var(--text-3); cursor: text; }
+.dk-search__input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--text); }
+.dk-search__input::-webkit-search-cancel-button, .dk-search__input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.dk-search__clear { display: grid; place-items: center; width: 24px; height: 24px; margin-right: -6px; border: 0; border-radius: var(--radius-7); background: transparent; color: var(--text-3); }
+.dk-search__clear:hover { background: var(--nav-hover); color: var(--text); }
+
+/* Dropdown: the trigger looks like a field; the list is a popover listbox. */
+.dk-dropdown { position: relative; display: inline-flex; min-width: 180px; }
+.dk-dropdown__trigger { justify-content: space-between; text-align: left; cursor: pointer; }
+.dk-dropdown__value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-dropdown__chevron { color: var(--text-3); transition: transform var(--dur-ui) var(--ease-out); }
+.dk-dropdown.is-open .dk-dropdown__chevron { transform: rotate(180deg); }
+.dk-dropdown.is-open .dk-dropdown__trigger { border-color: var(--pri); box-shadow: 0 0 0 4px rgba(var(--pri-rgb), .16); }
+.dk-dropdown__trigger:disabled { opacity: .5; }
+.dk-dropdown__list {
+	max-height: min(360px, 60vh); overflow: auto;
+	padding: var(--space-6);
+	border: 1px solid var(--border-strong); border-radius: var(--radius-14);
+	background: var(--popover); box-shadow: var(--shadow-2);
+	scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent;
+}
+.dk-dropdown__option {
+	display: flex; align-items: center; justify-content: space-between; gap: var(--space-12);
+	min-height: 36px; padding: var(--space-8) var(--space-10);
+	border-radius: var(--radius-9);
+	color: var(--text-1); font-size: var(--fs-small);
+	cursor: pointer;
+}
+.dk-dropdown__option-text { display: flex; flex-direction: column; min-width: 0; }
+.dk-dropdown__option-text small { font-size: var(--fs-micro); color: var(--text-3); }
+.dk-dropdown__option.is-active { background: var(--nav-hover); }
+.dk-dropdown__option[aria-selected="true"] { color: var(--pri-text); font-weight: 700; }
+.dk-dropdown__option[aria-disabled="true"] { color: var(--dis-text); cursor: not-allowed; }
+.dk-dropdown__check { visibility: hidden; color: var(--pri-text); }
+.dk-dropdown__option[aria-selected="true"] .dk-dropdown__check { visibility: visible; }
+
+/* Copy field: link stays on one line and scrolls; the button confirms with a check. */
+.dk-copyfield {
+	display: flex; align-items: center; gap: var(--space-8);
+	min-width: 0; padding: var(--space-4) var(--space-4) var(--space-4) var(--space-14);
+	border: 1px solid var(--border); border-radius: var(--radius-12);
+	background: var(--input-bg);
+}
+.dk-copyfield--compact { padding-left: var(--space-10); border-radius: var(--radius-10); }
+.dk-url {
+	flex: 1; min-width: 0;
+	overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+	font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--text-1);
+	cursor: text;
+}
+.dk-url::-webkit-scrollbar { display: none; }
+.dk-url:focus-visible { outline-offset: 4px; border-radius: 4px; }
+
+.dk-copy .dk-copy__done { display: none; }
+.dk-copy.is-copied .dk-copy__idle { display: none; }
+.dk-copy.is-copied .dk-copy__done { display: block; color: var(--succ-text); animation: dk-check-pop var(--dur-check) var(--ease-check); }
+.dk-copy.is-copied[data-copied-text] .dk-button__label { display: none; }
+.dk-copy.is-copied[data-copied-text]::after { content: attr(data-copied-text); }
+.dk-copy.is-copied { border-color: rgba(var(--succ-rgb), .55); color: var(--succ-text); }
+
+/* Address pill under the QR: the whole pill copies. */
+.dk-address {
+	display: inline-flex; align-items: center; gap: var(--space-10);
+	max-width: 100%; height: 38px; padding: 0 var(--space-12) 0 var(--space-14);
+	border: 1px solid var(--border); border-radius: var(--radius-pill);
+	background: var(--chip-bg); color: var(--text-1);
+	transition: border-color var(--dur-base), background var(--dur-base);
+}
+.dk-address:hover { border-color: rgba(var(--pri-rgb), .55); background: rgba(var(--pri-rgb), .08); }
+.dk-address__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-small); }
+.dk-address .dk-icon { color: var(--text-3); }

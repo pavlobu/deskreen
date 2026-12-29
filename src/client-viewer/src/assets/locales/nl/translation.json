@@ -67,5 +67,16 @@
 	"Data goes to: Google Analytics. See their privacy policy.": "Gegevens gaan naar: Google Analytics. Bekijk hun privacybeleid.",
 	"Accept": "Accepteren",
 	"Disagree": "Weigeren",
-	"re-initiate-connection": "Verbinding opnieuw starten"
+	"re-initiate-connection": "Verbinding opnieuw starten",
+	"Data goes to: Google Analytics. See": "Gegevens gaan naar: Google Analytics. Zie",
+	"vw-default-player-desc": "Gebruik de ingebouwde videospeler van de browser (aanbevolen voor iPad, iPhone en oudere apparaten).",
+	"vw-exit-fullscreen": "Sluiten",
+	"vw-fullscreen": "Volledig scherm",
+	"vw-hide-bar": "Balk verbergen",
+	"vw-language": "Taal",
+	"vw-menu": "Menu",
+	"vw-quality": "Videokwaliteit",
+	"vw-quality-window-note": "Kwaliteit aanpassen is beschikbaar bij het delen van het volledige scherm.",
+	"vw-show-bar": "Bediening tonen",
+	"vw-tap-to-start": "Tik om video te starten"
 }

@@ -1,25 +1,43 @@
-import { useEffect, useRef, useCallback } from 'react';
-import { OverlayToaster, Position } from '@blueprintjs/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import VideoJSPlayer from '../../components/VideoJSPlayer';
 import PlayerControlPanel from '../../components/PlayerControlPanel';
+import VideoJSPlayer from '../../components/VideoJSPlayer';
 import {
 	COMPARISON_CANVAS_ID,
 	PLAYER_WRAPPER_ID,
 } from '../../constants/appConstants';
-import { type VideoQualityType } from '../../features/VideoAutoQualityOptimizer/VideoQualityEnum';
-import { togglePlayerFullscreen } from '../../utils/playerFullscreen';
+import type PeerConnection from '../../features/PeerConnection';
+import type { PlaybackSource } from '../../features/PeerConnection';
+import type { VideoQualityType } from '../../features/VideoAutoQualityOptimizer/VideoQualityEnum';
+import Icon from '../../ui/Icon';
+import { showViewerToast } from '../../ui/toastStore';
+import {
+	attachVideoSource,
+	detachVideoSource,
+} from '../../utils/attachVideoSource';
+import {
+	subscribeToPlayerFullscreenChange,
+	togglePlayerFullscreen,
+} from '../../utils/playerFullscreen';
+import { useScreenWakeLock } from '../../utils/useScreenWakeLock';
+import {
+	isLegacyIOSOrIPadOS,
+	shouldProbeBlackVideoPixels,
+} from '../../utils/videoDeviceCompatibility';
+import { observeVideoForBlackScreen } from '../../utils/videoFrameWatchdog';
 
 interface PlayerViewProps {
 	isWithControls: boolean;
-	setIsWithControls: (_: boolean) => void;
+	setIsWithControls: (useNative: boolean) => void;
 	handlePlayPause: () => void;
 	isPlaying: boolean;
 	setPlaying: (playing: boolean) => void;
-	setVideoQuality: (_: VideoQualityType) => void;
+	setVideoQuality: (quality: VideoQualityType) => void;
 	videoQuality: VideoQualityType;
 	screenSharingSourceType: ScreenSharingSourceType;
-	streamUrl: MediaStream | null;
+	streamUrl: PlaybackSource | null;
+	myDeviceDetails: DeviceDetails;
+	peer?: PeerConnection;
 }
 
 type IOSVideoElement = HTMLVideoElement & {
@@ -29,185 +47,590 @@ type IOSVideoElement = HTMLVideoElement & {
 	webkitDisplayingFullscreen?: boolean;
 };
 
-function PlayerView(props: PlayerViewProps) {
+const BAR_AUTOHIDE_MS = 4500;
+const POST_RECOVER_VERIFY_MS = 1800;
+
+function PlayerView({
+	screenSharingSourceType,
+	setIsWithControls,
+	isWithControls,
+	handlePlayPause,
+	isPlaying,
+	setPlaying,
+	setVideoQuality,
+	videoQuality,
+	streamUrl,
+	myDeviceDetails,
+	peer,
+}: PlayerViewProps) {
 	const { t } = useTranslation();
-	const {
-		screenSharingSourceType,
-		setIsWithControls,
-		isWithControls,
-		handlePlayPause,
-		isPlaying,
-		setPlaying,
-		setVideoQuality,
-		videoQuality,
-		streamUrl,
-	} = props;
 
-	// const player = useRef(null);
+	const nativeVideoRef = useRef<HTMLVideoElement | null>(null);
+	const [customVideoEl, setCustomVideoEl] = useState<HTMLVideoElement | null>(
+		null,
+	);
+	const [videoSurface, setVideoSurface] = useState<HTMLDivElement | null>(null);
+	const [playbackBlocked, setPlaybackBlocked] = useState(false);
+	const [barVisible, setBarVisible] = useState(true);
+	const [isAnyPanelOpen, setIsAnyPanelOpen] = useState(false);
+	const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const postRecoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+		null,
+	);
 
-	const videoRef = useRef<HTMLVideoElement>(null);
-	const toasterRef = useRef<Awaited<ReturnType<typeof OverlayToaster.create>> | null>(null);
-	// no external player ref needed for video.js variant
+	const imageSource = streamUrl instanceof HTMLDivElement ? streamUrl : null;
+	const videoSource = streamUrl instanceof MediaStream ? streamUrl : null;
+
+	const isPlayingRef = useRef(isPlaying);
+	isPlayingRef.current = isPlaying;
+
+	const playbackBlockedRef = useRef(playbackBlocked);
+	playbackBlockedRef.current = playbackBlocked;
+
+	useScreenWakeLock(Boolean(streamUrl && isPlaying));
 
 	useEffect(() => {
-		if (!streamUrl) return;
-
-		// html5 video mode
-		if (isWithControls && videoRef.current) {
-			if (streamUrl instanceof MediaStream) {
-				videoRef.current.srcObject = streamUrl;
-			} else {
-				videoRef.current.src = streamUrl;
+		return () => {
+			if (postRecoverTimerRef.current !== null) {
+				clearTimeout(postRecoverTimerRef.current);
+				postRecoverTimerRef.current = null;
 			}
-			videoRef.current.play().catch((error) => {
-				console.error('Error playing video:', error);
+		};
+	}, []);
+
+	// Sync attribute so toasts & overlays clear the bottom bar on narrow phones
+	useEffect(() => {
+		if (barVisible && streamUrl) {
+			document.documentElement.setAttribute('data-player-bar', '1');
+		} else {
+			document.documentElement.removeAttribute('data-player-bar');
+		}
+		return () => {
+			document.documentElement.removeAttribute('data-player-bar');
+		};
+	}, [barVisible, streamUrl]);
+
+	// Auto-hide the floating bar after inactivity while playing cleanly
+	const scheduleBarHide = useCallback(() => {
+		if (hideTimerRef.current) {
+			clearTimeout(hideTimerRef.current);
+			hideTimerRef.current = null;
+		}
+		if (!streamUrl || !isPlaying || isAnyPanelOpen || playbackBlocked) {
+			return;
+		}
+		hideTimerRef.current = setTimeout(() => {
+			setBarVisible(false);
+		}, BAR_AUTOHIDE_MS);
+	}, [streamUrl, isPlaying, isAnyPanelOpen, playbackBlocked]);
+
+	useEffect(() => {
+		if (barVisible) {
+			scheduleBarHide();
+		} else if (hideTimerRef.current) {
+			clearTimeout(hideTimerRef.current);
+			hideTimerRef.current = null;
+		}
+		return () => {
+			if (hideTimerRef.current) {
+				clearTimeout(hideTimerRef.current);
+				hideTimerRef.current = null;
+			}
+		};
+	}, [barVisible, scheduleBarHide]);
+
+	// Mount compatible direct-image fallback surface when active (modeled on Deskreen Pro)
+	useEffect(() => {
+		if (!imageSource || !videoSurface) return;
+		imageSource.className = 'vw-compat-image-surface';
+		videoSurface.appendChild(imageSource);
+		setPlaybackBlocked(false);
+		return () => {
+			imageSource.remove();
+		};
+	}, [imageSource, videoSurface]);
+
+	useEffect(() => {
+		if (imageSource) {
+			peer?.setCompatibleImagePaused(!isPlaying);
+		}
+	}, [imageSource, isPlaying, peer]);
+
+	const abortRetryCountRef = useRef(0);
+	const abortRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+		null,
+	);
+
+	const playNativeVideo = useCallback(() => {
+		const videoEl = nativeVideoRef.current;
+		if (!videoEl || !videoSource) return;
+		if (abortRetryTimerRef.current !== null) {
+			clearTimeout(abortRetryTimerRef.current);
+			abortRetryTimerRef.current = null;
+		}
+		videoEl.muted = true;
+		void videoEl
+			.play()
+			.then(() => {
+				if (
+					nativeVideoRef.current === videoEl &&
+					videoEl.srcObject === videoSource
+				) {
+					abortRetryCountRef.current = 0;
+					setPlaybackBlocked(false);
+				}
+			})
+			.catch((err: unknown) => {
+				if (
+					nativeVideoRef.current !== videoEl ||
+					videoEl.srcObject !== videoSource
+				) {
+					return;
+				}
+				const name =
+					err && typeof err === 'object' && 'name' in err
+						? String((err as { name?: unknown }).name)
+						: '';
+				if (name === 'AbortError') {
+					if (isPlayingRef.current && abortRetryCountRef.current < 6) {
+						abortRetryCountRef.current += 1;
+						abortRetryTimerRef.current = setTimeout(() => {
+							abortRetryTimerRef.current = null;
+							if (isPlayingRef.current) {
+								playNativeVideo();
+							}
+						}, 180);
+					}
+					return;
+				}
+				if (name === 'NotAllowedError') {
+					setPlaybackBlocked(true);
+				} else {
+					console.error('Error playing native video:', err);
+				}
 			});
+	}, [videoSource]);
+
+	useEffect(() => {
+		return () => {
+			if (abortRetryTimerRef.current !== null) {
+				clearTimeout(abortRetryTimerRef.current);
+				abortRetryTimerRef.current = null;
+			}
+		};
+	}, []);
+
+	const getActiveVideoElement = useCallback((): IOSVideoElement | null => {
+		if (isWithControls && nativeVideoRef.current) {
+			return nativeVideoRef.current as IOSVideoElement;
+		}
+		const container =
+			videoSurface || document.getElementById(PLAYER_WRAPPER_ID);
+		const candidate = customVideoEl ?? container?.querySelector('video') ?? null;
+		return candidate instanceof HTMLVideoElement
+			? (candidate as IOSVideoElement)
+			: null;
+	}, [customVideoEl, isWithControls, videoSurface]);
+
+	/**
+	 * Actively unsticks playback across both compatible direct-image (<img>) and
+	 * WebRTC <video> modes — invoked on Play resume, fullscreen enter/exit, and
+	 * tab visibility return.
+	 */
+	const unstuckActivePlayback = useCallback(
+		(forceRebindVideo: boolean): void => {
+			if (postRecoverTimerRef.current !== null) {
+				clearTimeout(postRecoverTimerRef.current);
+				postRecoverTimerRef.current = null;
+			}
+
+			// Mode A: Compatible direct-image stream (<img>)
+			if (imageSource) {
+				if (videoSurface && imageSource.parentNode !== videoSurface) {
+					imageSource.className = 'vw-compat-image-surface';
+					videoSurface.appendChild(imageSource);
+				}
+				peer?.refreshCompatibleFrames();
+				return;
+			}
+
+			// Mode B: WebRTC <video> stream
+			if (!videoSource) return;
+			peer?.recoverPlayback();
+
+			const activeVideo = getActiveVideoElement();
+			if (!activeVideo) return;
+
+			if (forceRebindVideo) {
+				try {
+					// Rebinding srcObject flushes a wedged Safari/WebKit video pipeline
+					activeVideo.srcObject = null;
+					activeVideo.srcObject = videoSource;
+				} catch {
+					// ignore rebind errors
+				}
+			}
+
+			activeVideo.muted = true;
+			activeVideo.playsInline = true;
+			const baselineQuality =
+				typeof activeVideo.getVideoPlaybackQuality === 'function'
+					? activeVideo.getVideoPlaybackQuality().totalVideoFrames
+					: -1;
+			const baselineTime = activeVideo.currentTime;
+
+			void activeVideo
+				.play()
+				.then(() => {
+					setPlaybackBlocked(false);
+				})
+				.catch((err: unknown) => {
+					const name =
+						err && typeof err === 'object' && 'name' in err
+							? String((err as { name?: unknown }).name)
+							: '';
+					if (name === 'NotAllowedError') {
+						setPlaybackBlocked(true);
+					}
+				});
+
+			// Verify frames actually resumed; if still frozen on a wedged WebRTC decoder,
+			// escalate cleanly to compatible direct-image frames so the user is never stuck.
+			if (peer) {
+				postRecoverTimerRef.current = setTimeout(() => {
+					postRecoverTimerRef.current = null;
+					if (
+						!isPlayingRef.current ||
+						playbackBlockedRef.current ||
+						document.hidden ||
+						!activeVideo.isConnected ||
+						activeVideo.srcObject !== videoSource
+					) {
+						return;
+					}
+					const nextQuality =
+						typeof activeVideo.getVideoPlaybackQuality === 'function'
+							? activeVideo.getVideoPlaybackQuality().totalVideoFrames
+							: -1;
+					const advanced =
+						(baselineQuality >= 0 && nextQuality > baselineQuality) ||
+						activeVideo.currentTime !== baselineTime;
+					if (!advanced && (activeVideo.paused || activeVideo.videoWidth === 0 || forceRebindVideo)) {
+						peer.requestCompatibleImageFallback();
+					}
+				}, POST_RECOVER_VERIFY_MS);
+			}
+		},
+		[getActiveVideoElement, imageSource, peer, videoSource, videoSurface],
+	);
+
+	// Attach MediaStream source once per stream/player change (no double play() race)
+	useEffect(() => {
+		setPlaybackBlocked(false);
+		if (!isWithControls) return;
+		const videoEl = nativeVideoRef.current;
+		if (!videoEl) return;
+
+		if (!videoSource) {
+			detachVideoSource(videoEl);
 			return;
 		}
 
-		// video.js mode (default) doesn't need imperative src assignment here
-	}, [streamUrl, isWithControls]);
+		const detach = attachVideoSource(videoEl, videoSource, {
+			shouldPlay: () => isPlayingRef.current,
+			onRecoverPlayback: playNativeVideo,
+		});
 
-	useEffect(() => {
-		if (isWithControls) {
-			if (!videoRef.current) return;
-			if (isPlaying) {
-				videoRef.current.play().catch((error) => {
-					console.error('Error playing video:', error);
-				});
-			} else {
-				videoRef.current.pause();
-			}
-		}
-		// react-player play/pause is handled via its `playing` prop
-	}, [isPlaying, isWithControls]);
-
-	// initialize toaster
-	useEffect(() => {
-		const initToaster = async () => {
-			if (!toasterRef.current) {
-				toasterRef.current = await OverlayToaster.create({
-					position: Position.BOTTOM,
-				});
-			}
+		return () => {
+			detach();
+			detachVideoSource(videoEl);
 		};
-		initToaster();
-	}, []);
+	}, [videoSource, isWithControls, playNativeVideo]);
 
-	// wrap handlePlayPause to show toaster notifications
-	const handlePlayPauseWithNotification = useCallback(() => {
-		const nextPlaying = !isPlaying;
-		handlePlayPause();
-		
-		// show notification after a small delay to ensure state is updated
-		setTimeout(() => {
-			if (toasterRef.current) {
-				toasterRef.current.show({
-					message: nextPlaying ? t('Video stream is playing') : t('Video stream is paused'),
-					intent: nextPlaying ? 'success' : 'warning',
-					timeout: 2000,
-				});
+	// Single authoritative play / pause controller for native <video>
+	useEffect(() => {
+		if (!isWithControls || !videoSource) return;
+		const videoEl = nativeVideoRef.current;
+		if (!videoEl) return;
+		if (isPlaying) {
+			playNativeVideo();
+		} else {
+			try {
+				videoEl.pause();
+			} catch {
+				// ignore pause errors
 			}
-		}, 50);
-	}, [handlePlayPause, isPlaying, t]);
+			setPlaybackBlocked(false);
+		}
+	}, [isPlaying, isWithControls, videoSource, playNativeVideo]);
 
-	// handle iPhone fullscreen exit - detect when video stops and auto-resume
+	// Universal cross-device black-screen & decode-stall watchdog (runs on both native <video> and Video.js)
+	useEffect(() => {
+		if (!videoSource || imageSource || !peer) return;
+		const activeVideo = isWithControls
+			? nativeVideoRef.current
+			: (customVideoEl ?? videoSurface?.querySelector('video') ?? null);
+		if (!(activeVideo instanceof HTMLVideoElement)) return;
+
+		return observeVideoForBlackScreen(activeVideo, {
+			isActive: () => isPlayingRef.current && !playbackBlockedRef.current,
+			probeBlackPixels: shouldProbeBlackVideoPixels(),
+			fastFallback: isLegacyIOSOrIPadOS(),
+			getDecodeStats: () => peer.getVideoDecodeStats(),
+			onRetryPlay: () => {
+				if (isWithControls) {
+					playNativeVideo();
+				} else if (activeVideo.paused && isPlayingRef.current) {
+					activeVideo.muted = true;
+					void activeVideo.play().catch(() => {
+						// Watchdog escalation handles persistent playback failures
+					});
+				}
+			},
+			onAction: (action) => {
+				if (action === 'keyframe') {
+					peer.requestKeyframeBoost();
+					return;
+				}
+				if (action === 'codec-fallback') {
+					if (!isWithControls) {
+						setIsWithControls(true);
+					}
+					const switched = peer.requestCodecFallback();
+					peer.requestKeyframeBoost();
+					if (!switched) {
+						peer.requestCompatibleImageFallback();
+					}
+					return;
+				}
+				if (action === 'compatible-images') {
+					peer.requestCompatibleImageFallback();
+				}
+			},
+		});
+	}, [
+		videoSource,
+		imageSource,
+		isWithControls,
+		customVideoEl,
+		videoSurface,
+		peer,
+		playNativeVideo,
+		setIsWithControls,
+	]);
+
+	// Recover playback automatically whenever entering/exiting fullscreen or returning to the tab
 	useEffect(() => {
 		if (!streamUrl) return;
+		let initialized = false;
+		let settleTimer: ReturnType<typeof setTimeout> | null = null;
 
-		const getVideoElement = (): IOSVideoElement | null => {
-			if (isWithControls && videoRef.current) {
-				return videoRef.current as IOSVideoElement;
-			}
-			const container = document.getElementById(PLAYER_WRAPPER_ID);
-			if (!container) return null;
-			const maybeVideo = container.querySelector('video');
-			if (!(maybeVideo instanceof HTMLVideoElement)) return null;
-			return maybeVideo as IOSVideoElement;
-		};
-
-		const handleFullscreenEnd = () => {
-			// small delay to ensure video state is updated after fullscreen exit
-			setTimeout(() => {
-				const video = getVideoElement();
-				if (!video) return;
-
-				// check if video is paused after exiting fullscreen
-				if (video.paused) {
-					// sync play state - ensure button shows "Play" instead of "Pause"
-					setPlaying(false);
-
-					// show warning notification that video stopped and user needs to click play
-					if (toasterRef.current) {
-						toasterRef.current.show({
-							message: t('Video stream paused after exiting fullscreen. Please click Play to continue.'),
-							intent: 'warning',
-							timeout: 5000,
-						});
-					}
-				} else {
-					// video is playing, but state might be wrong - sync it
-					if (!isPlaying) {
-						setPlaying(true);
-					}
+		const scheduleRecovery = (forceRebindVideo: boolean): void => {
+			if (!isPlayingRef.current) return;
+			unstuckActivePlayback(false);
+			if (settleTimer !== null) clearTimeout(settleTimer);
+			settleTimer = setTimeout(() => {
+				settleTimer = null;
+				if (isPlayingRef.current) {
+					unstuckActivePlayback(forceRebindVideo);
 				}
-			}, 150);
+			}, 260);
 		};
 
-		const attachListener = (video: IOSVideoElement | null) => {
-			if (video) {
-				video.addEventListener('webkitendfullscreen', handleFullscreenEnd);
+		const unsubscribeFs = subscribeToPlayerFullscreenChange((isFs) => {
+			if (!initialized) {
+				initialized = true;
+				return;
+			}
+			// On exiting fullscreen, force rebind if WebRTC <video> was wedged by Safari
+			scheduleRecovery(!isFs);
+		});
+
+		const onVisibility = (): void => {
+			if (!document.hidden && isPlayingRef.current) {
+				scheduleRecovery(false);
 			}
 		};
+		document.addEventListener('visibilitychange', onVisibility);
 
-		const detachListener = (video: IOSVideoElement | null) => {
-			if (video) {
-				video.removeEventListener('webkitendfullscreen', handleFullscreenEnd);
-			}
+		return () => {
+			unsubscribeFs();
+			document.removeEventListener('visibilitychange', onVisibility);
+			if (settleTimer !== null) clearTimeout(settleTimer);
+		};
+	}, [streamUrl, unstuckActivePlayback]);
+
+	const handleVideoJsUnavailable = useCallback(() => {
+		setIsWithControls(true);
+	}, [setIsWithControls]);
+
+	const handlePlayPauseWithNotification = useCallback(() => {
+		const nextPlaying = !isPlaying;
+		setPlaybackBlocked(false);
+		handlePlayPause();
+
+		// Actively unstuck playback directly inside the user gesture whenever Play is clicked
+		if (nextPlaying) {
+			unstuckActivePlayback(true);
+		}
+
+		showViewerToast(
+			nextPlaying ? t('Video stream is playing') : t('Video stream is paused'),
+			nextPlaying ? 'ok' : 'warn',
+			2000,
+		);
+	}, [handlePlayPause, isPlaying, t, unstuckActivePlayback]);
+
+	const handleTapResumeOverlay = useCallback(() => {
+		setPlaybackBlocked(false);
+		setPlaying(true);
+		unstuckActivePlayback(true);
+	}, [setPlaying, unstuckActivePlayback]);
+
+	// Handle iOS/iPadOS native video fullscreen exit where Safari pauses the <video>
+	useEffect(() => {
+		if (!videoSource) return;
+
+		const handleFullscreenEnd = (): void => {
+			setTimeout(() => {
+				const video = getActiveVideoElement();
+				if (!video) return;
+				if (isPlayingRef.current) {
+					if (video.paused) {
+						video.muted = true;
+						void video
+							.play()
+							.then(() => {
+								unstuckActivePlayback(false);
+							})
+							.catch(() => {
+								setPlaying(false);
+								showViewerToast(
+									t(
+										'Video stream paused after exiting fullscreen. Please click Play to continue.',
+									),
+									'warn',
+									4500,
+								);
+							});
+					} else {
+						unstuckActivePlayback(false);
+					}
+				} else if (!video.paused) {
+					setPlaying(true);
+				}
+			}, 180);
 		};
 
-		let currentVideo: IOSVideoElement | null = getVideoElement();
-		attachListener(currentVideo);
+		let currentVideo: IOSVideoElement | null = getActiveVideoElement();
+		if (currentVideo) {
+			currentVideo.addEventListener('webkitendfullscreen', handleFullscreenEnd);
+		}
 
-		// watch for video element changes (especially for VideoJSPlayer)
-		const container = document.getElementById(PLAYER_WRAPPER_ID);
+		const container =
+			videoSurface || document.getElementById(PLAYER_WRAPPER_ID);
 		let observer: MutationObserver | null = null;
-
 		if (container) {
 			observer = new MutationObserver(() => {
-				const newVideo = getVideoElement();
-				if (newVideo !== currentVideo) {
-					detachListener(currentVideo);
-					currentVideo = newVideo;
-					attachListener(currentVideo);
+				const nextVideo = getActiveVideoElement();
+				if (nextVideo !== currentVideo) {
+					currentVideo?.removeEventListener(
+						'webkitendfullscreen',
+						handleFullscreenEnd,
+					);
+					currentVideo = nextVideo;
+					currentVideo?.addEventListener(
+						'webkitendfullscreen',
+						handleFullscreenEnd,
+					);
 				}
 			});
 			observer.observe(container, { childList: true, subtree: true });
 		}
 
 		return () => {
-			detachListener(currentVideo);
-			if (observer) {
-				observer.disconnect();
-			}
+			currentVideo?.removeEventListener(
+				'webkitendfullscreen',
+				handleFullscreenEnd,
+			);
+			observer?.disconnect();
 		};
-	}, [streamUrl, isWithControls, isPlaying, setPlaying, t]);
+	}, [
+		getActiveVideoElement,
+		setPlaying,
+		t,
+		unstuckActivePlayback,
+		videoSource,
+		videoSurface,
+	]);
 
-	// @ts-ignore
+	if (!streamUrl) {
+		return null;
+	}
+
+	const showBigPlayOverlay = playbackBlocked || !isPlaying;
+
 	return (
-		<div
-			style={{
-				position: 'absolute',
-				zIndex: 1,
-				top: 0,
-				left: 0,
-				width: '100%',
-				height: '100vh',
-				display: 'flex',
-				flexDirection: 'column',
-				overflow: 'hidden',
-			}}
-		>
+		<div className="vw-stage-root">
+			<div
+				id="video-container"
+				className="vw-stage-surface"
+				onClick={() => {
+					if (isAnyPanelOpen) return;
+					setBarVisible((prev) => !prev);
+				}}
+				onMouseMove={() => {
+					if (barVisible) scheduleBarHide();
+				}}
+			>
+				<div
+					id={PLAYER_WRAPPER_ID}
+					ref={setVideoSurface}
+					className="player-wrapper vw-stage-surface"
+				>
+					{!imageSource &&
+						(isWithControls ? (
+							<video
+								ref={nativeVideoRef}
+								playsInline
+								muted
+								preload="none"
+								className="vw-stage-video"
+							/>
+						) : (
+							<VideoJSPlayer
+								stream={videoSource}
+								playing={isPlaying}
+								containerEl={videoSurface}
+								onUnavailable={handleVideoJsUnavailable}
+								onPlaybackBlocked={() => setPlaybackBlocked(true)}
+								onPlaybackStarted={() => setPlaybackBlocked(false)}
+								onVideoElementChange={setCustomVideoEl}
+							/>
+						))}
+				</div>
+
+				<canvas id={COMPARISON_CANVAS_ID} style={{ display: 'none' }} />
+			</div>
+
+			{showBigPlayOverlay ? (
+				<button
+					type="button"
+					className="vw-big"
+					onClick={handleTapResumeOverlay}
+				>
+					<span aria-hidden="true">
+						<Icon name="play" size={40} />
+					</span>
+					<b>{t('Click to Play Video')}</b>
+					<small>
+						{playbackBlocked
+							? t('vw-tap-to-start')
+							: t('Video stream is paused')}
+					</small>
+				</button>
+			) : null}
+
 			<PlayerControlPanel
 				onSwitchChangedCallback={(isEnabled) => setIsWithControls(isEnabled)}
 				isDefaultPlayerTurnedOn={isWithControls}
@@ -223,53 +646,12 @@ function PlayerView(props: PlayerViewProps) {
 				setVideoQuality={setVideoQuality}
 				selectedVideoQuality={videoQuality}
 				screenSharingSourceType={screenSharingSourceType}
+				myDeviceDetails={myDeviceDetails}
+				barVisible={barVisible}
+				onShowBar={() => setBarVisible(true)}
+				onHideBar={() => setBarVisible(false)}
+				onPanelOpenChange={setIsAnyPanelOpen}
 			/>
-			<div
-				id="video-container"
-				style={{
-					margin: '0 auto',
-					position: 'relative',
-					flex: 1,
-					width: '100%',
-					height: '100%',
-					minHeight: 0,
-					backgroundColor: 'black',
-				}}
-			>
-				<div
-					id={PLAYER_WRAPPER_ID}
-					className="player-wrapper"
-					style={{
-						position: 'relative',
-						width: '100%',
-						height: '100%',
-						backgroundColor: 'black',
-					}}
-				>
-					{isWithControls ? (
-						<video
-							ref={videoRef}
-							autoPlay
-							playsInline
-							muted
-							className="absolute top-0 left-0 w-full h-full"
-							style={{
-								width: '100%',
-								height: '100%',
-								objectFit: 'contain',
-								backgroundColor: 'black',
-							}}
-						/>
-					) : (
-						<VideoJSPlayer
-							stream={streamUrl}
-							playing={isPlaying}
-							containerEl={document.getElementById(PLAYER_WRAPPER_ID)}
-						/>
-					)}
-				</div>
-				<canvas id={COMPARISON_CANVAS_ID} style={{ display: 'none' }}></canvas>
-			</div>
 		</div>
 	);
 }

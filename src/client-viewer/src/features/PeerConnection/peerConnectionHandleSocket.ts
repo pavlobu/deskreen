@@ -109,6 +109,7 @@ export default (peerConnection: PeerConnection) => {
 				browser: peerConnection.myDeviceDetails.myBrowser,
 				deviceScreenWidth: window.screen.width,
 				deviceScreenHeight: window.screen.height,
+				preferredCodecMode: peerConnection.videoCodecMode,
 			},
 		});
 
@@ -140,6 +141,13 @@ export default (peerConnection: PeerConnection) => {
 	socket.on('MESSAGE', (payload: ReceiveEncryptedMessagePayload) => {
 		if (!isAllowed) return;
 		peerConnection.receiveEncryptedMessage(payload);
+	});
+
+	socket.on('COMPAT_FRAME', (payload: unknown) => {
+		if (!isAllowed) return;
+		peerConnection.handleSocketCompatFrame(
+			payload as Parameters<PeerConnection['handleSocketCompatFrame']>[0],
+		);
 	});
 
 	socket.on('ROOM_LOCKED', () => {

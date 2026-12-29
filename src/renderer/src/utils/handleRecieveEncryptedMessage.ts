@@ -1,5 +1,11 @@
-import { process as processMessage } from './message';
+import DesktopCapturerSourceType from '../../../common/DesktopCapturerSourceType';
 import { IpcEvents } from '../../../common/IpcEvents.enum';
+import {
+	isValidVideoCodecMode,
+	type WebRtcVideoCodecMode,
+} from '../../../shared/webrtc/videoCodecAdaptation';
+import handlePeerOnData from '../features/PeerConnection/handlePeerOnData';
+import { process as processMessage } from './message';
 
 export type CallAcceptedMessageWithPayload = {
 	type: 'CALL_ACCEPTED';
@@ -23,6 +29,7 @@ export type DeviceDetailsMessageWithPayload = {
 		browser: string;
 		deviceScreenWidth: number;
 		deviceScreenHeight: number;
+		preferredCodecMode?: string;
 	};
 };
 
@@ -53,6 +60,53 @@ export type DisconnectByHostMachineUserMessageWithPayload = {
 	payload: Record<string, unknown>;
 };
 
+export type StartCompatibleFramesMessageWithPayload = {
+	type: 'START_COMPATIBLE_FRAMES';
+	payload: {
+		maxWidth?: number;
+		maxHeight?: number;
+		fps?: number;
+		jpegQuality?: number;
+		preferSocket?: boolean;
+	};
+};
+
+export type StopCompatibleFramesMessageWithPayload = {
+	type: 'STOP_COMPATIBLE_FRAMES';
+	payload: Record<string, unknown>;
+};
+
+export type RefreshCompatibleFramesMessageWithPayload = {
+	type: 'REFRESH_COMPATIBLE_FRAMES';
+	payload: {
+		preferSocket?: boolean;
+	};
+};
+
+export type SetVideoCodecModeMessageWithPayload = {
+	type: 'SET_VIDEO_CODEC_MODE';
+	payload: {
+		mode?: string;
+	};
+};
+
+export type BoostVideoTrackMessageWithPayload = {
+	type: 'BOOST_VIDEO_TRACK';
+	payload: Record<string, unknown>;
+};
+
+export type SetVideoQualityMessageWithPayload = {
+	type: 'SET_VIDEO_QUALITY';
+	payload: {
+		value?: number;
+	};
+};
+
+export type GetSharingSourceTypeMessageWithPayload = {
+	type: 'GET_SHARING_SOURCE_TYPE';
+	payload: Record<string, unknown>;
+};
+
 export type ProcessedMessage =
 	| CallAcceptedMessageWithPayload
 	| CallUserMessageWithPayload
@@ -61,7 +115,40 @@ export type ProcessedMessage =
 	| AppLanguageMessageWithPayload
 	| DenyToConnectMessageWithPayload
 	| AllowedToConnectMessageWithPayload
-	| DisconnectByHostMachineUserMessageWithPayload;
+	| DisconnectByHostMachineUserMessageWithPayload
+	| StartCompatibleFramesMessageWithPayload
+	| StopCompatibleFramesMessageWithPayload
+	| RefreshCompatibleFramesMessageWithPayload
+	| SetVideoCodecModeMessageWithPayload
+	| BoostVideoTrackMessageWithPayload
+	| SetVideoQualityMessageWithPayload
+	| GetSharingSourceTypeMessageWithPayload;
+
+function inferCodecModeFromDevice(
+	os: string,
+	browser: string,
+	preferredCodecMode?: string,
+): WebRtcVideoCodecMode {
+	if (isValidVideoCodecMode(preferredCodecMode)) {
+		return preferredCodecMode;
+	}
+	const osLower = (os || '').toLowerCase();
+	const browserLower = (browser || '').toLowerCase();
+	if (osLower.includes('ios') || osLower.includes('ipados')) {
+		const versionMatch = osLower.match(/(\d+)/);
+		if (!versionMatch || Number.parseInt(versionMatch[1], 10) <= 17) {
+			return 'vp8-compat';
+		}
+		return 'h264-baseline';
+	}
+	if (browserLower.includes('safari')) {
+		const versionMatch = browserLower.match(/(\d+)/);
+		if (versionMatch && Number.parseInt(versionMatch[1], 10) <= 17) {
+			return 'h264-baseline';
+		}
+	}
+	return 'auto';
+}
 
 export function handleDeviceIPMessage(
 	deviceIP: string,
@@ -69,6 +156,11 @@ export function handleDeviceIPMessage(
 	message: ProcessedMessage,
 ): void {
 	if (message.type !== 'DEVICE_DETAILS') return;
+	peerConnection.videoCodecMode = inferCodecModeFromDevice(
+		message.payload.os,
+		message.payload.browser,
+		message.payload.preferredCodecMode,
+	);
 	const device = {
 		id: Math.random().toString(),
 		deviceIP,
@@ -95,29 +187,87 @@ export const handleRecieveEncryptedMessage = async (
 		console.error('failed to process incoming message', e, payload);
 		return;
 	}
-	// const message = payload as any;
 	if (message.type === 'CALL_ACCEPTED') {
-		peerConnection.peer.signal(message.payload.signalData);
+		peerConnection.peer?.signal(message.payload.signalData);
+		return;
 	}
 	if (message.type === 'DEVICE_DETAILS') {
 		peerConnection.socket.emit(
 			'GET_IP_BY_SOCKET_ID',
 			payload.fromSocketID,
 			(deviceIP: string) => {
-				// TODO: need to add myIP in client message.payload.myIP, then if retrieved deviceIP and myIP from client don't match, we were spoofed, then we can interrupt connection immediately!
 				handleDeviceIPMessage(deviceIP, peerConnection, message);
 			},
 		);
+		return;
 	}
 	if (message.type === 'GET_APP_LANGUAGE') {
 		const appLanguage = await window.electron.ipcRenderer.invoke(
 			IpcEvents.GetAppLanguage,
 		);
-		peerConnection.sendEncryptedMessage({
+		void peerConnection.sendEncryptedMessage({
 			type: 'APP_LANGUAGE',
 			payload: {
 				value: appLanguage,
 			},
+		});
+		return;
+	}
+	if (message.type === 'START_COMPATIBLE_FRAMES') {
+		peerConnection.compatibleFrameSender.attachSocket(peerConnection.socket);
+		peerConnection.compatibleFrameSender.start(peerConnection.localStream, {
+			maxWidth: message.payload?.maxWidth,
+			maxHeight: message.payload?.maxHeight,
+			fps: message.payload?.fps,
+			jpegQuality: message.payload?.jpegQuality,
+			preferSocket: Boolean(message.payload?.preferSocket),
+		});
+		return;
+	}
+	if (message.type === 'STOP_COMPATIBLE_FRAMES') {
+		peerConnection.compatibleFrameSender.stop();
+		return;
+	}
+	if (message.type === 'REFRESH_COMPATIBLE_FRAMES') {
+		peerConnection.compatibleFrameSender.attachSocket(peerConnection.socket);
+		peerConnection.compatibleFrameSender.refresh(peerConnection.localStream, {
+			preferSocket: Boolean(message.payload?.preferSocket),
+		});
+		return;
+	}
+	if (message.type === 'SET_VIDEO_CODEC_MODE') {
+		const requestedMode = message.payload?.mode;
+		if (!isValidVideoCodecMode(requestedMode)) return;
+		peerConnection.videoCodecMode = requestedMode;
+		if (peerConnection.peer) {
+			peerConnection.peer.setVideoCodecMode(requestedMode);
+			await peerConnection.peer.renegotiate();
+		}
+		return;
+	}
+	if (message.type === 'BOOST_VIDEO_TRACK') {
+		peerConnection.peer?.boostVideoTrack();
+		return;
+	}
+	if (message.type === 'SET_VIDEO_QUALITY') {
+		await handlePeerOnData(
+			peerConnection,
+			JSON.stringify({
+				type: 'set_video_quality',
+				payload: { value: message.payload?.value },
+			}),
+		);
+		return;
+	}
+	if (message.type === 'GET_SHARING_SOURCE_TYPE') {
+		const sourceType = peerConnection.desktopCapturerSourceID.includes(
+			DesktopCapturerSourceType.SCREEN,
+		)
+			? DesktopCapturerSourceType.SCREEN
+			: DesktopCapturerSourceType.WINDOW;
+		void peerConnection.sendEncryptedMessage({
+			type: 'SCREEN_SHARING_SOURCE_TYPE',
+			payload: { value: sourceType },
 		});
 	}
 };

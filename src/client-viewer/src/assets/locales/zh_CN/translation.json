@@ -67,5 +67,16 @@
 	"Data goes to: Google Analytics. See their privacy policy.": "数据将发送至：Google Analytics。查看其隐私政策。",
 	"Accept": "接受",
 	"Disagree": "拒绝",
-	"re-initiate-connection": "重新连接"
+	"re-initiate-connection": "重新连接",
+	"Data goes to: Google Analytics. See": "数据发送至 Google Analytics。查看",
+	"vw-default-player-desc": "使用浏览器内置视频播放器（推荐 iPad、iPhone 及旧设备使用）。",
+	"vw-exit-fullscreen": "退出全屏",
+	"vw-fullscreen": "全屏",
+	"vw-hide-bar": "隐藏工具栏",
+	"vw-language": "语言",
+	"vw-menu": "菜单",
+	"vw-quality": "视频画质",
+	"vw-quality-window-note": "仅在共享整个屏幕时支持调整画质。",
+	"vw-show-bar": "显示控制栏",
+	"vw-tap-to-start": "点击开始播放视频"
 }

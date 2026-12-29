@@ -1,0 +1,457 @@
+/* Pro-matched inline Select Screen / Window panel (adapted from DesktopUI/src/picker.css).
+   Renders inline inside the main content area beside the sidebar so the sidebar NEVER hides or clips it. */
+
+.ce-picker-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 20px 24px 24px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-20);
+	background: var(--surface-solid);
+	box-shadow: var(--shadow-1);
+	color: var(--text);
+	container: picker / inline-size;
+	user-select: none;
+	animation: dk-panel-in var(--dur-ui) var(--ease-out);
+}
+
+.ce-picker-panel--grid {
+	background: var(--popover);
+	box-shadow: var(--shadow-2);
+	overflow: hidden;
+}
+
+.ce-picker-topbar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 12px;
+}
+
+.ce-picker-topbar .dk-button--tertiary {
+	min-height: 40px;
+	padding: 8px 16px;
+	font-weight: 400;
+}
+
+.ce-picker-close {
+	margin-left: auto;
+	width: 40px;
+	height: 40px;
+	padding: 0 !important;
+}
+
+.picker-body,
+.picker-grid {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.picker-grid {
+	gap: 14px;
+}
+
+.picker-grid__header,
+.picker-grid footer {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 14px;
+}
+
+.picker-grid__header > :first-child,
+.picker-summary {
+	flex: 1;
+	min-width: 0;
+}
+
+.picker-heading {
+	margin: 0;
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: -0.01em;
+	color: var(--text-strong);
+	overflow-wrap: anywhere;
+}
+
+.picker-grid__header .picker-heading {
+	font-size: 22px;
+}
+
+.picker-subtitle {
+	margin: 6px 0 0;
+	font-size: 14px;
+	color: var(--text-2);
+	overflow-wrap: anywhere;
+}
+
+.picker-subtitle bdi {
+	color: var(--info-text);
+	font-weight: 700;
+}
+
+.picker-hint {
+	font-size: 13px;
+	color: var(--text-3);
+	text-align: center;
+}
+
+/* Step 1a: Choose Entire Screen vs Application Window */
+.picker-kinds {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 24px;
+	padding: 12px 8px 16px;
+	text-align: center;
+}
+
+.picker-kinds .dk-source-kinds {
+	width: min(100%, 680px);
+	grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr);
+	gap: 14px;
+}
+
+.picker-or {
+	display: grid;
+	place-items: center;
+	align-self: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	background: var(--chip-bg);
+	border: 1px solid var(--border);
+	color: var(--text-3);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.picker-kinds .dk-source-kind {
+	padding: 8px 8px 0;
+	gap: 0;
+	min-width: 0;
+	background: var(--surface);
+	transition:
+		transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+		border-color 0.2s,
+		background 0.2s,
+		box-shadow 0.22s;
+}
+
+:root[data-theme='light'] .picker-kinds .dk-source-kind,
+:root[data-theme='light'] .deskreen-picker__card:not([aria-pressed='true']) {
+	box-shadow: var(--shadow-1);
+}
+
+.picker-kinds .dk-source-kind:is(:hover, :focus-visible) {
+	transform: translateY(-4px);
+	border-color: rgba(var(--info-rgb), 0.5);
+	background: rgba(var(--pri-rgb), 0.09);
+	box-shadow:
+		var(--shadow-lift),
+		0 0 0 4px rgba(var(--pri-rgb), 0.12);
+}
+
+.picker-kinds .dk-source-kind:active {
+	transform: translateY(-1px) scale(0.985);
+}
+
+.picker-kinds .dk-source-kind__row {
+	padding: 16px 10px 18px;
+}
+
+.picker-kinds .dk-source-kind__title {
+	font-size: 17px;
+	overflow-wrap: anywhere;
+}
+
+.picker-kinds .dk-source-kind__sub {
+	font-size: 13px;
+	color: var(--text-2);
+}
+
+.picker-kinds .dk-source-kind__icon {
+	width: 42px;
+	height: 42px;
+	color: var(--text-1);
+}
+
+.picker-kinds .dk-source-kind:hover .dk-source-kind__icon {
+	background: linear-gradient(var(--pri-top), var(--pri-bot));
+	color: var(--on-pri);
+}
+
+/* Miniature desktop and stacked windows artwork matching Pro picker.css */
+.picker-kinds .dk-source-kind__preview {
+	height: 160px;
+	background: radial-gradient(
+		120% 90% at 50% 0%,
+		rgba(var(--pri-rgb), 0.22),
+		rgba(13, 14, 22, 0.4) 70%
+	);
+}
+
+:root[data-theme='light'] .picker-kinds .dk-source-kind__preview {
+	background: radial-gradient(
+		120% 90% at 50% 0%,
+		rgba(90, 118, 188, 0.14),
+		#eeeef2 72%
+	);
+}
+
+.picker-kinds .dk-source-kind__art {
+	inset: 14px 18px 30px;
+	overflow: hidden;
+	border-radius: 8px;
+	border: 1px solid rgba(160, 185, 230, 0.3);
+	background: linear-gradient(135deg, #2b3550, #1a2032 60%, #223047);
+}
+
+.picker-kinds .dk-source-kind__art::before,
+.picker-kinds .dk-source-kind__art::after,
+.picker-kinds .dk-source-kind__preview::before,
+.picker-kinds .dk-source-kind__art i {
+	content: '';
+	position: absolute;
+	display: block;
+}
+
+.dk-source-kind--screen .dk-source-kind__preview::before {
+	left: 36%;
+	bottom: 16px;
+	width: 28%;
+	height: 3px;
+	border-radius: 2px;
+	background: var(--border-strong);
+}
+
+.dk-source-kind--screen .dk-source-kind__art::before {
+	inset: 0 0 auto;
+	height: 9px;
+	background: rgba(255, 255, 255, 0.07);
+}
+
+.dk-source-kind--screen .dk-source-kind__art::after {
+	left: 27%;
+	bottom: 6px;
+	width: 46%;
+	height: 8px;
+	border-radius: 4px;
+	background: rgba(255, 255, 255, 0.14);
+}
+
+.dk-source-kind--screen .dk-source-kind__art i {
+	left: 14%;
+	top: 26%;
+	width: 42%;
+	height: 46%;
+	border-radius: 5px;
+	background: rgba(255, 255, 255, 0.09);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.dk-source-kind--screen .dk-source-kind__art i + i {
+	left: 46%;
+	top: 38%;
+	width: 40%;
+	height: 44%;
+	background: rgba(var(--pri-rgb), 0.32);
+	border-color: rgba(160, 185, 230, 0.35);
+}
+
+.dk-source-kind--window .dk-source-kind__preview::before {
+	left: 16%;
+	top: 16px;
+	width: 58%;
+	height: 62%;
+	border-radius: 8px;
+	background: var(--chip-bg);
+	border: 1px solid var(--border);
+}
+
+.picker-kinds .dk-source-kind--window .dk-source-kind__art {
+	inset: 34px auto auto 28%;
+	width: 58%;
+	height: 64%;
+	background: linear-gradient(160deg, #2d3956, #1c2234);
+	box-shadow: var(--shadow-1);
+}
+
+.dk-source-kind--window .dk-source-kind__art::before {
+	inset: 0 0 auto;
+	height: 18px;
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.dk-source-kind--window .dk-source-kind__art::after {
+	left: 8px;
+	top: 6px;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #d45e5e;
+	box-shadow:
+		10px 0 #d9b985,
+		20px 0 #7fc79e;
+}
+
+.dk-source-kind--window .dk-source-kind__art i {
+	left: 10px;
+	top: 26px;
+	height: 6px;
+	width: 60%;
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.18);
+}
+
+.dk-source-kind--window .dk-source-kind__art i + i {
+	top: 38px;
+	width: 40%;
+	background: rgba(var(--pri-rgb), 0.45);
+}
+
+/* Step 1b: Source grid, app filter chips, and pinned footer */
+.picker-grid .dk-chips {
+	max-height: min(92px, 16vh);
+	flex: none;
+	overflow-y: auto;
+	padding: 4px;
+	margin: -4px;
+}
+
+.picker-grid .dk-chip {
+	max-width: 100%;
+}
+
+.picker-grid .dk-chip > span:not(.dk-app-icon),
+.picker-summary,
+.deskreen-picker__share > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.deskreen-picker__sources {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 16px;
+	align-content: start;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 8px;
+	margin: -8px;
+}
+
+.deskreen-picker__card {
+	min-width: 0;
+	width: 100%;
+}
+
+.deskreen-picker__card:not([aria-pressed='true']) {
+	background: var(--surface);
+}
+
+.deskreen-picker__card .dk-source-card__preview {
+	height: 138px;
+	aspect-ratio: auto;
+}
+
+.deskreen-picker__card .dk-source-card__meta {
+	font-size: 13px;
+	color: var(--text-2);
+}
+
+.picker-grid footer {
+	border-top: 1px solid var(--divider);
+	padding-top: 14px;
+}
+
+.picker-summary {
+	font-size: 14px;
+	color: var(--text-2);
+}
+
+.picker-summary bdi {
+	color: var(--text-strong);
+	font-weight: 700;
+}
+
+.deskreen-picker__share {
+	min-height: 44px;
+	height: auto;
+	max-width: 100%;
+	padding: 10px 22px;
+}
+
+/* Display (Entire Screen) variant: large centered monitor cards */
+[data-kind='display'] .picker-grid {
+	gap: 18px;
+}
+
+[data-kind='display'] .picker-grid__header {
+	align-items: center;
+}
+
+[data-kind='display'] .deskreen-picker__sources {
+	flex: 1 1 auto;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-content: center;
+	gap: 20px;
+}
+
+[data-kind='display'] .deskreen-picker__card {
+	width: min(330px, calc((100% - 20px) / 2));
+}
+
+[data-kind='display'] .dk-source-card__preview {
+	height: 186px;
+}
+
+[data-kind='display'] .picker-grid footer {
+	justify-content: center;
+}
+
+.ce-picker-spin {
+	animation: dk-spin 0.65s linear;
+}
+
+@container picker (max-width: 660px) {
+	.deskreen-picker__sources {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.picker-kinds .dk-source-kind__row {
+		gap: 8px;
+		padding-inline: 4px;
+	}
+	.picker-kinds .dk-source-kind__go {
+		display: none;
+	}
+}
+
+@container picker (max-width: 480px) {
+	.picker-kinds .dk-source-kinds,
+	.deskreen-picker__sources {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.picker-or {
+		display: none;
+	}
+	[data-kind='display'] .deskreen-picker__card {
+		width: 100%;
+	}
+	.picker-grid footer {
+		flex-wrap: wrap;
+	}
+}

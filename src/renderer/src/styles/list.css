@@ -1,0 +1,123 @@
+/* Lists: expandable rows (devices, trusted devices, notifications), inline confirm, empty states. */
+.dk-list { display: flex; flex-direction: column; gap: var(--space-10); }
+.dk-list--flush { gap: 0; }
+.dk-list--flush > .dk-row { border: 0; border-radius: var(--radius-12); background: transparent; box-shadow: none; }
+.dk-list--flush > .dk-row + .dk-row { border-top: 1px solid var(--divider); border-top-left-radius: 0; border-top-right-radius: 0; }
+
+.dk-row {
+	border: 1px solid var(--border); border-radius: var(--radius-14);
+	background: var(--surface-solid);
+	overflow: clip;
+	transition: border-color var(--dur-base), box-shadow var(--dur-base);
+}
+.dk-row.is-open { border-color: var(--border-strong); box-shadow: var(--shadow-1); }
+.dk-row__head {
+	position: relative;
+	display: flex; align-items: center; gap: var(--space-12);
+	min-height: 62px; padding: var(--space-12) var(--space-14);
+	transition: background var(--dur-base);
+}
+.dk-row__head:hover { background: var(--row-hover); }
+.dk-row.is-open .dk-row__head { background: var(--row-open); }
+/* The whole head is one button; trailing controls sit above it and stay separately clickable. */
+.dk-row__hit { position: absolute; inset: 0; z-index: 0; width: 100%; border: 0; background: transparent; border-radius: inherit; }
+.dk-row__hit:focus-visible { outline-offset: -2px; border-radius: var(--radius-14); }
+.dk-row__head > :not(.dk-row__hit) { position: relative; z-index: 1; pointer-events: none; }
+.dk-row__head > .dk-row__trailing { pointer-events: auto; }
+.dk-row__icon {
+	position: relative; flex: none;
+	display: grid; place-items: center; width: 38px; height: 38px; border-radius: var(--radius-12);
+	background: rgba(var(--pri-rgb), .14); color: var(--pri-text);
+}
+.dk-row__presence { position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); border: 2px solid var(--surface-solid); }
+.dk-row__presence.is-online { background: var(--succ); }
+.dk-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dk-row__title { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; font-size: var(--fs-body); font-weight: 700; color: var(--text); }
+.dk-row__title > .dk-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-row__suffix { flex: none; font-weight: 400; font-size: var(--fs-caption); color: var(--text-3); }
+.dk-row__meta { font-size: var(--fs-caption); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-row__trailing { display: flex; align-items: center; gap: var(--space-8); flex: none; }
+.dk-row__trailing:empty { display: none; }
+.dk-row__chevron { flex: none; color: var(--text-3); transition: transform var(--dur-ui) var(--ease-out); }
+.dk-row.is-open .dk-row__chevron { transform: rotate(180deg); }
+.dk-row__details {
+	display: flex; flex-direction: column; gap: var(--space-14);
+	padding: var(--space-14) var(--space-16) var(--space-16);
+	border-top: 1px solid var(--divider);
+	animation: dk-pop var(--dur-ui) var(--ease-out);
+	user-select: text; -webkit-user-select: text;
+}
+.dk-row__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.dk-row__actions--end { justify-content: flex-end; }
+
+/* Inline confirm replaces the actions bar: question left, Cancel (focused) and the danger button right. */
+.dk-row__actions.is-confirming > :not(.dk-confirm) { display: none; }
+.dk-confirm {
+	display: flex; align-items: center; gap: var(--space-12); flex: 1;
+	padding: var(--space-8) var(--space-8) var(--space-8) var(--space-14);
+	border: 1px solid rgba(var(--err-rgb), .35); border-radius: var(--radius-12);
+	background: rgba(var(--err-rgb), .07);
+	animation: dk-pop var(--dur-ui) var(--ease-out);
+}
+.dk-confirm__text { flex: 1; min-width: 0; font-size: var(--fs-small); color: var(--text-1); }
+.dk-confirm__actions { display: flex; gap: var(--space-8); flex: none; }
+
+.dk-empty {
+	display: flex; flex-direction: column; align-items: center; gap: var(--space-8);
+	padding: var(--space-48) var(--space-24);
+	text-align: center;
+}
+.dk-empty__icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: var(--space-6); border-radius: var(--radius-16); background: rgba(var(--pri-rgb), .12); color: var(--pri-text); }
+.dk-empty__title { font-size: var(--fs-section); }
+.dk-empty__text { max-width: 44ch; font-size: var(--fs-small); color: var(--text-2); line-height: 1.5; }
+.dk-empty .dk-button { margin-top: var(--space-10); }
+
+/* Notifications: preview rows in the bell popover and full rows in the panel. */
+.dk-note-popover {
+	width: 380px; padding: var(--space-8);
+	border: 1px solid var(--border-strong); border-radius: var(--radius-16);
+	background: var(--popover); box-shadow: var(--shadow-2);
+}
+.dk-note-popover__head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-8) var(--space-10) var(--space-10); }
+.dk-note-popover__head b { font-size: var(--fs-strong); }
+.dk-note-popover__foot { padding: var(--space-6) var(--space-4) var(--space-2); border-top: 1px solid var(--divider); margin-top: var(--space-6); }
+.dk-note-popover__foot .dk-button { width: 100%; }
+/* The permission banner precedes the rows in both views, even in an empty list. */
+.dk-note-access { flex: none; flex-wrap: wrap; }
+.dk-note-access .dk-banner__text { flex-basis: 200px; overflow-wrap: anywhere; }
+.dk-note-access .dk-banner__text strong { display: block; margin: 0; }
+.dk-note-access .dk-banner__action {
+	display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6);
+	min-height: var(--hit-min); max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+}
+.dk-note-access .dk-banner__action svg { flex: none; }
+.dk-note-popover .dk-note-access {
+	display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start;
+	gap: var(--space-10); margin: var(--space-4); padding: var(--space-12);
+	font-size: var(--fs-caption);
+}
+.dk-note-popover .dk-note-access .dk-banner__action {
+	grid-column: 2; justify-self: start; margin-left: calc(-1 * var(--space-8)); text-align: left;
+}
+.dk-note-preview {
+	position: relative;
+	display: grid; grid-template-columns: 8px 36px 1fr auto; align-items: start; gap: var(--space-10);
+	padding: var(--space-10); border-radius: var(--radius-12);
+	transition: background var(--dur-fast);
+}
+.dk-note-preview:hover { background: var(--row-hover); }
+.dk-note-preview__hit { position: absolute; inset: 0; border: 0; background: transparent; border-radius: inherit; }
+.dk-note-preview__hit:focus-visible { outline-offset: -2px; }
+.dk-note-preview > :not(.dk-note-preview__hit) { position: relative; pointer-events: none; }
+.dk-note__dot { width: 8px; height: 8px; margin-top: 14px; border-radius: 50%; background: transparent; }
+.is-unread .dk-note__dot { background: var(--info); }
+.dk-note__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-10); background: rgba(var(--pri-rgb), .12); color: var(--pri-text); }
+.dk-note__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dk-note__title { font-size: var(--fs-small); font-weight: 400; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-unread .dk-note__title { font-weight: 700; color: var(--text); }
+.dk-note__body { font-size: var(--fs-micro); color: var(--text-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dk-note__time { font-size: var(--fs-micro); color: var(--text-3); white-space: nowrap; }
+.dk-note__lead { display: flex; align-items: center; gap: var(--space-8); flex: none; }
+.dk-note__lead .dk-note__dot { margin-top: 0; }
+.dk-note-group { margin: var(--space-18) 0 var(--space-8); font-size: var(--fs-caption); font-weight: 400; letter-spacing: var(--tracking-overline); text-transform: uppercase; color: var(--text-3); }
+.dk-note-group:first-child { margin-top: 0; }

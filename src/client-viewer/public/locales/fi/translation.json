@@ -79,5 +79,16 @@
 	"Enable Analytics": "Ota analytiikka käyttöön",
 	"Disable Analytics": "Poista analytiikka käytöstä",
 	"Click the Disable button below to stop tracking. (We'll respect this choice, but you might miss out on future improvements based on collective feedback.)": "Klikkaa alla olevaa Poista käytöstä -painiketta seurannan lopettamiseksi. (Kunnioitamme tätä valintaa, mutta saatat jäädä paitsi tulevista parannuksista, jotka perustuvat kollektiiviseen palautteeseen.)",
-	"their privacy policy": "heidän tietosuojakäytäntönsä"
+	"their privacy policy": "heidän tietosuojakäytäntönsä",
+	"Data goes to: Google Analytics. See": "Tiedot lähetetään: Google Analytics. Katso",
+	"vw-default-player-desc": "Käytä selaimen omaa videosoitinta (suositeltu iPadille, iPhonelle ja vanhemmille laitteille).",
+	"vw-exit-fullscreen": "Poistu",
+	"vw-fullscreen": "Koko näyttö",
+	"vw-hide-bar": "Piilota palkki",
+	"vw-language": "Kieli",
+	"vw-menu": "Valikko",
+	"vw-quality": "Videon laatu",
+	"vw-quality-window-note": "Laadun valinta on käytettävissä koko näyttöä jaettaessa.",
+	"vw-show-bar": "Näytä säätimet",
+	"vw-tap-to-start": "Napauta aloittaaksesi toiston"
 }

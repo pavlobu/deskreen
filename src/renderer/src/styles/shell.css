@@ -1,0 +1,236 @@
+/* App shell: sidebar (260 px, rail 76 px), main area with header, content, panel layer, off scrim.
+   Markup: see docs/COMPONENTS.md "App shell". Platform chrome:
+   - macOS: full-size content view, traffic lights over the sidebar top-left (data-platform="mac").
+   - Windows: standard title bar first; with data-titlebar="custom" the header leaves room for the
+     caption buttons (--caption-w) and the host marks drag regions. */
+.dk-app {
+	display: flex;
+	width: 100%; height: 100vh;
+	min-width: var(--window-min-w); min-height: var(--window-min-h);
+	overflow: hidden;
+	background: var(--app-bg);
+}
+[data-platform="mac"] { --titlebar-h: 38px; --rail-w: 80px; }
+[data-platform="windows"][data-titlebar="custom"] { --caption-w: 138px; --titlebar-h: 32px; }
+
+/* Sidebar */
+.dk-sidebar {
+	position: relative; z-index: var(--z-header);
+	display: flex; flex-direction: column; gap: var(--space-4); flex: none;
+	width: var(--sidebar-w);
+	padding: calc(var(--space-14) + var(--titlebar-h)) var(--space-14) var(--space-14);
+	background: var(--sidebar-bg);
+	border-right: 1px solid var(--divider);
+	transition: width var(--dur-ui) var(--ease-out), padding var(--dur-ui) var(--ease-out);
+}
+[data-collapsed="true"] .dk-sidebar, .dk-app.is-narrow .dk-sidebar { width: var(--rail-w); padding-left: var(--space-8); padding-right: var(--space-8); }
+.dk-sidebar__top { display: flex; align-items: center; gap: var(--space-10); min-height: var(--header-control-h); padding: 0 var(--space-4) var(--space-12); }
+.dk-brand { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.dk-brand__name { font-size: var(--fs-section); font-weight: 700; letter-spacing: -.01em; color: var(--text-strong); white-space: nowrap; }
+.dk-brand__plan { font-size: var(--fs-micro); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-collapsed="true"] .dk-brand, .dk-app.is-narrow .dk-brand { display: none; }
+[data-collapsed="true"] .dk-sidebar__top, .dk-app.is-narrow .dk-sidebar__top { flex-direction: column; flex-shrink: 0; justify-content: center; padding-left: 0; padding-right: 0; }
+.dk-sidebar__nav { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; min-height: 0; margin: 0 calc(var(--space-6) * -1); padding: 0 var(--space-6); }
+.dk-sidebar__foot { display: flex; flex-direction: column; gap: var(--space-4); padding-top: var(--space-12); }
+.dk-sidebar__upgrades { display: flex; flex-direction: column; gap: var(--space-8); margin-bottom: var(--space-8); }
+
+.dk-nav-group { padding: var(--space-14) var(--space-14) var(--space-4); }
+.dk-nav-group:first-child { padding-top: var(--space-4); }
+[data-collapsed="true"] .dk-nav-group, .dk-app.is-narrow .dk-nav-group { padding: var(--space-8) 0; display: flex; justify-content: center; }
+[data-collapsed="true"] .dk-nav-group > *, .dk-app.is-narrow .dk-nav-group > * { display: none; }
+[data-collapsed="true"] .dk-nav-group::before, .dk-app.is-narrow .dk-nav-group::before { content: ""; width: 36px; height: 1px; background: var(--divider); }
+
+.dk-nav {
+	--lamp-overlay: transparent;
+	position: relative;
+	display: flex; align-items: center; gap: var(--space-10);
+	width: 100%; min-height: 44px; padding: var(--space-8) var(--space-12);
+	border: 1px solid transparent; border-radius: var(--radius-10);
+	background: transparent; color: var(--text-1);
+	font-size: var(--fs-nav); line-height: 1.25; text-align: left; white-space: nowrap;
+	transition: background var(--dur-base), color var(--dur-base), border-color var(--dur-base);
+}
+.dk-nav:hover { --lamp-overlay: var(--nav-hover); background: var(--nav-hover); color: var(--text-strong); }
+.dk-nav:focus-visible { outline-offset: -2px; }
+.dk-nav.is-current, .dk-nav[aria-current="page"] { --lamp-overlay: var(--nav-active-bg); background: var(--nav-active-bg); color: var(--nav-active-text); border-color: var(--border); }
+.dk-nav[aria-expanded="true"] { --lamp-overlay: var(--nav-active-bg); background: var(--nav-active-bg); color: var(--nav-active-text); }
+.dk-nav__icon { position: relative; display: grid; place-items: center; flex: none; }
+.dk-nav__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dk-nav__timer { margin-left: auto; font-size: var(--fs-caption); color: var(--succ-text); }
+.dk-nav__badge { top: -7px; right: -9px; }
+/* Live lamp: the ring is painted from the same layers as the button under it (sidebar colour plus
+   the hover or current overlay), so it reads as a cut-out in both themes and every state. */
+.dk-nav__lamp {
+	position: absolute; right: -5px; bottom: -4px;
+	width: 10px; height: 10px; border-radius: 50%;
+	background: radial-gradient(circle closest-side, var(--succ) 60%, transparent 64%), linear-gradient(var(--lamp-overlay), var(--lamp-overlay)) var(--sidebar-bg);
+	box-shadow: 0 0 5px rgba(var(--succ-rgb), .55);
+	animation: dk-lamp-glow 2.4s ease-in-out infinite;
+	pointer-events: none;
+}
+@keyframes dk-lamp-glow { 50% { box-shadow: 0 0 11px rgba(var(--succ-rgb), .95); } }
+
+/* The row spotlight borrows the mode ring's mask and gradient for a single pass. */
+.dk-nav--mode.is-current::before, .dk-row--spotlight::after {
+	content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px;
+	background: linear-gradient(110deg, var(--mode-ring) 0%, var(--mode-ring) 38%, var(--mode-ring-glint) 50%, var(--mode-ring) 62%);
+	background-size: 300% 100%;
+	/* dk-lint-allow-colour: mask alpha only */
+	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor; mask-composite: exclude;
+	pointer-events: none;
+}
+.dk-nav--mode.is-current::before { animation: dk-ring-move 3s linear infinite; }
+@keyframes dk-ring-move { from { background-position: 100% 0; } to { background-position: -200% 0; } }
+
+.dk-row--spotlight { position: relative; }
+.dk-row--spotlight::after {
+	inset: 0; padding: 2px; background-repeat: no-repeat;
+	animation: dk-row-sweep var(--dur-ring) linear both;
+}
+@keyframes dk-row-sweep {
+	from { background-position: 90% 0; }
+	85% { background-position: 10% 0; opacity: 1; }
+	to { background-position: 10% 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+	.dk-row--spotlight::after { content: none; }
+	.dk-row--spotlight { outline: 2px solid var(--mode-ring-glint); outline-offset: -2px; }
+}
+@media (forced-colors: active) {
+	.dk-row--spotlight { outline-color: Highlight; }
+}
+
+[data-collapsed="true"] .dk-nav, .dk-app.is-narrow .dk-nav { justify-content: center; padding: var(--space-10); }
+[data-collapsed="true"] .dk-nav :is(.dk-nav__label, .dk-nav__timer), .dk-app.is-narrow .dk-nav :is(.dk-nav__label, .dk-nav__timer) { display: none; }
+/* An item that opens a page in the browser says so with an arrow. */
+.dk-nav__out { flex: none; margin-left: auto; color: var(--text-3); }
+[data-collapsed="true"] .dk-nav__out, .dk-app.is-narrow .dk-nav__out { display: none; }
+
+/* Account button and avatar at the bottom of the sidebar. */
+.dk-account { gap: var(--space-10); }
+.dk-avatar {
+	display: grid; place-items: center; flex: none;
+	width: 28px; height: 28px; border-radius: 50%;
+	background: linear-gradient(135deg, var(--upg-1), var(--upg-3)); color: var(--text-on-accent);
+	font-size: var(--fs-caption); font-weight: 700;
+}
+.dk-avatar--lg { width: 40px; height: 40px; font-size: var(--fs-strong); }
+.dk-account .dk-icon:last-child { margin-left: auto; color: var(--text-3); }
+[data-collapsed="true"] .dk-account .dk-icon:last-child { display: none; }
+
+/* Main area */
+.dk-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; isolation: isolate; }
+/* Dot grid and soft glow behind the content (decorative, never over text contrast). */
+.dk-main::before {
+	content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+	background-image: radial-gradient(circle, var(--dots) 1px, transparent 1.4px);
+	background-size: 22px 22px; background-position: 11px 11px;
+	/* dk-lint-allow-colour: mask alpha only */
+	-webkit-mask-image: radial-gradient(150% 130% at 60% 30%, #000 45%, rgba(0, 0, 0, .55) 85%, transparent 100%);
+	mask-image: radial-gradient(150% 130% at 60% 30%, #000 45%, rgba(0, 0, 0, .55) 85%, transparent 100%);
+}
+.dk-main::after {
+	content: ""; position: absolute; z-index: -1; pointer-events: none;
+	top: -180px; right: -120px; width: 620px; height: 520px; border-radius: 50%;
+	background: radial-gradient(closest-side, rgba(var(--pri-rgb), var(--glow-blob)), transparent);
+	filter: blur(20px);
+}
+
+.dk-header {
+	position: relative; z-index: var(--z-header);
+	display: flex; align-items: center; gap: var(--space-12);
+	min-height: calc(var(--header-control-h) + var(--main-pad-top));
+	padding: calc(var(--main-pad-top) + max(0px, var(--titlebar-h) - 20px)) calc(var(--main-pad-x) + var(--caption-w)) 0 var(--main-pad-x);
+}
+.dk-header__spacer { flex: 1; }
+.dk-header__actions { display: flex; align-items: center; gap: var(--space-10); }
+.dk-header__sep { width: 1px; height: 26px; background: var(--divider); margin: 0 var(--space-2); }
+
+.dk-title {
+	min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+	font-size: var(--fs-display); font-weight: 700; line-height: var(--lh-tight); letter-spacing: var(--tracking-display);
+	color: var(--title-ink);
+	padding-bottom: .08em;
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+	.dk-title {
+		background: linear-gradient(100deg, var(--title-ink) 0%, var(--title-ink) 34%, var(--title-glint) 44%, var(--title-glint-hi) 50%, var(--title-glint) 56%, var(--title-ink) 66%, var(--title-ink) 100%);
+		background-size: 300% 100%;
+		-webkit-background-clip: text; background-clip: text;
+		color: transparent;
+		animation: dk-title-shimmer 6s ease-in-out infinite, dk-title-glow 6s ease-in-out infinite;
+	}
+}
+@keyframes dk-title-shimmer { from { background-position: 100% 50%; } to { background-position: 0% 50%; } }
+@keyframes dk-title-glow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(var(--title-glow), .12)); } 50% { filter: drop-shadow(0 0 14px rgba(var(--title-glow), .5)); } }
+@media (forced-colors: active) { .dk-title { color: CanvasText; background: none; } }
+
+.dk-content {
+	position: relative; flex: 1; min-height: 0;
+	display: flex; flex-direction: column; gap: var(--space-24);
+	padding: var(--space-24) var(--main-pad-x) var(--main-pad-bottom);
+}
+.dk-content.is-off > :not(.dk-off) { opacity: .6; filter: saturate(.5); pointer-events: none; }
+.dk-section { display: flex; flex-direction: column; gap: var(--space-14); }
+.dk-section__title { font-size: var(--fs-section); font-weight: 700; }
+.dk-card {
+	padding: var(--space-20);
+	border: 1px solid var(--border); border-radius: var(--radius-16);
+	background: var(--surface-solid); box-shadow: var(--shadow-1);
+}
+.dk-card--flush { padding: 0 var(--space-18); }
+.dk-card__title { font-size: var(--fs-section); font-weight: 700; }
+.dk-card__text { margin-top: var(--space-8); font-size: var(--fs-small); color: var(--text-2); line-height: 1.55; }
+
+/* Off state: scrim over the main area only (sidebar and header stay live), card on top. */
+.dk-off {
+	position: absolute; inset: 0; z-index: var(--z-scrim);
+	display: grid; place-items: center;
+	background: var(--scrim);
+	animation: dk-fade var(--dur-scrim) ease;
+}
+.dk-off__card {
+	position: relative; z-index: var(--z-offcard);
+	display: flex; flex-direction: column; align-items: center; gap: var(--space-8);
+	width: min(320px, calc(100% - 48px)); padding: var(--space-24) 22px;
+	border: 1px solid var(--border-strong); border-radius: 18px;
+	background: var(--card-off-bg); box-shadow: var(--shadow-2);
+	text-align: center;
+	animation: dk-pop var(--dur-ui) var(--ease-out);
+}
+.dk-off__icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: var(--radius-14); background: rgba(var(--pri-rgb), .16); color: var(--pri-text); }
+.dk-off__title { font-size: var(--fs-section); }
+.dk-off__text { margin-bottom: var(--space-6); font-size: var(--fs-small); color: var(--text-2); line-height: 1.5; }
+.dk-off__card .dk-button { min-width: 180px; }
+
+/* Panels cover the main area under the header; the sidebar stays usable. */
+.dk-panels { position: absolute; inset: 0; z-index: var(--z-panel); pointer-events: none; }
+.dk-panel {
+	position: absolute; inset: 0;
+	display: flex; flex-direction: column;
+	background: var(--overlay-panel);
+	-webkit-backdrop-filter: blur(24px) saturate(1.1); backdrop-filter: blur(24px) saturate(1.1);
+	pointer-events: auto;
+	animation: dk-panel-in var(--dur-ui) var(--ease-out);
+}
+.dk-panel:focus { outline: none; }
+@keyframes dk-panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.dk-panel__header {
+	display: flex; align-items: center; gap: var(--space-12); flex: none;
+	min-height: calc(var(--header-control-h) + var(--main-pad-top));
+	padding: calc(var(--main-pad-top) + max(0px, var(--titlebar-h) - 20px)) calc(var(--main-pad-x) + var(--caption-w)) var(--space-12) var(--main-pad-x);
+	border-bottom: 1px solid var(--divider);
+}
+.dk-panel__title { font-size: var(--fs-panel); font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-panel__spacer { flex: 1; }
+.dk-panel__body { flex: 1; min-height: 0; padding: var(--space-20) var(--main-pad-x) var(--main-pad-bottom); }
+.dk-panel__toolbar { display: flex; align-items: center; gap: var(--space-10); margin-bottom: var(--space-16); }
+
+/* Narrow windows (below 900 px wide content can only happen while resizing past the minimum). */
+@media (max-width: 1100px) {
+	.dk-app { --main-pad-x: 24px; }
+}
+
+.dk-account .dk-nav__label { display: flex; flex-direction: column; line-height: 1.2; font-size: var(--fs-body); }
+.dk-account__plan { font-size: var(--fs-micro); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }

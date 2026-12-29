@@ -8,6 +8,8 @@ export default async function createDesktopCapturerStream(
 	try {
 		if (process.env.RUN_MODE === 'test') return;
 
+		const captureOptions = peerConnection.getCaptureOptions();
+
 		if (sourceID.includes(DesktopCapturerSourceType.SCREEN)) {
 			const stream = await getDesktopSourceStreamBySourceID(
 				sourceID,
@@ -15,11 +17,23 @@ export default async function createDesktopCapturerStream(
 				peerConnection.sourceDisplaySize?.height,
 				0.5,
 				1,
+				captureOptions.minFrameRate,
+				captureOptions.maxFrameRate,
+				captureOptions.cap,
 			);
 			peerConnection.localStream = stream;
 		} else {
 			// when source is app window
-			const stream = await getDesktopSourceStreamBySourceID(sourceID);
+			const stream = await getDesktopSourceStreamBySourceID(
+				sourceID,
+				undefined,
+				undefined,
+				1,
+				1,
+				captureOptions.minFrameRate,
+				captureOptions.maxFrameRate,
+				captureOptions.cap,
+			);
 			peerConnection.localStream = stream;
 		}
 	} catch (e) {

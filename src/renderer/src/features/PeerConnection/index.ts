@@ -1,26 +1,35 @@
-import { prepare as prepareMessage } from '../../utils/message';
+import type { Socket } from 'socket.io-client';
 import { connectSocket } from '../../../../common/connectSocket';
-import handleCreatePeer from './handleCreatePeer';
-import handleSocket from './handleSocket';
-import { handleRecieveEncryptedMessage } from '../../utils/handleRecieveEncryptedMessage';
-import handleSelfDestroy from './handleSelfDestroy';
-import NullUser from './NullUser';
-import NullSimplePeer from './NullSimplePeer';
-import setDisplaySizeFromLocalStream from './handleSetDisplaySizeFromLocalStream';
 import DesktopCapturerSourceType from '../../../../common/DesktopCapturerSourceType';
+import type { Device } from '../../../../common/Device';
 import getAppLanguage from '../../../../common/getAppLanguage';
 import { IpcEvents } from '../../../../common/IpcEvents.enum';
-import getDesktopSourceStreamBySourceID from './getDesktopSourceStreamBySourceID';
-
-import { Device } from '../../../../common/Device';
-import { LocalPeerUser } from '../../../../common/LocalPeerUser';
+import type { LocalPeerUser } from '../../../../common/LocalPeerUser';
 import type { SendEncryptedMessagePayload } from '../../../../common/SendEncryptedMessagePayload';
-import { Socket } from 'socket.io-client';
+import type WebRTCPeer from '../../../../shared/webrtc/WebRTCPeer';
+import type { WebRtcVideoCodecMode } from '../../../../shared/webrtc/videoCodecAdaptation';
+import { handleRecieveEncryptedMessage } from '../../utils/handleRecieveEncryptedMessage';
+import { prepare as prepareMessage } from '../../utils/message';
+import CompatibleFrameSender from './CompatibleFrameSender';
+import getDesktopSourceStreamBySourceID, {
+	type CaptureResolutionCap,
+} from './getDesktopSourceStreamBySourceID';
+import handleCreatePeer from './handleCreatePeer';
+import handleSelfDestroy from './handleSelfDestroy';
+import setDisplaySizeFromLocalStream from './handleSetDisplaySizeFromLocalStream';
+import handleSocket from './handleSocket';
+import NullUser from './NullUser';
 
 type DisplaySize = { width: number; height: number };
 
 export interface PartnerPeerUser {
 	username: string;
+}
+
+export interface HostCaptureOptions {
+	minFrameRate: number;
+	maxFrameRate: number;
+	cap?: CaptureResolutionCap;
 }
 
 export default class PeerConnection {
@@ -29,7 +38,9 @@ export default class PeerConnection {
 	socket: Socket;
 	user: LocalPeerUser;
 	partner: PartnerPeerUser;
-	peer = NullSimplePeer;
+	peer: WebRTCPeer | null;
+	videoCodecMode: WebRtcVideoCodecMode;
+	compatibleFrameSender: CompatibleFrameSender;
 	desktopCapturerSourceID: string;
 	localStream: MediaStream | null;
 	isSocketRoomLocked: boolean;
@@ -49,6 +60,7 @@ export default class PeerConnection {
 	displayID: string;
 	sourceDisplaySize: DisplaySize | undefined;
 	beforeunloadHandler: (() => void) | null = null;
+	private sendQueue: Promise<void> = Promise.resolve();
 
 	constructor(
 		roomID: string,
@@ -62,6 +74,9 @@ export default class PeerConnection {
 		this.socket = connectSocket(port, this.roomID);
 		this.user = user;
 		this.partner = NullUser;
+		this.peer = null;
+		this.videoCodecMode = 'auto';
+		this.compatibleFrameSender = new CompatibleFrameSender();
 		this.desktopCapturerSourceID = '';
 		this.signalsDataToCallUser = [];
 		this.isCallStarted = false;
@@ -80,9 +95,29 @@ export default class PeerConnection {
 		window.addEventListener('beforeunload', this.beforeunloadHandler);
 	}
 
+	getCaptureOptions(): HostCaptureOptions {
+		if (
+			this.videoCodecMode === 'vp8-compat' ||
+			this.videoCodecMode === 'h264-baseline'
+		) {
+			return {
+				minFrameRate: 15,
+				maxFrameRate: 30,
+				cap: {
+					maxWidth: 1920,
+					maxHeight: 1080,
+				},
+			};
+		}
+		return {
+			minFrameRate: 15,
+			maxFrameRate: 60,
+		};
+	}
+
 	notifyClientWithNewLanguage(): void {
 		setTimeout(async () => {
-			this.sendEncryptedMessage({
+			await this.sendEncryptedMessage({
 				type: 'APP_LANGUAGE',
 				payload: {
 					value: await getAppLanguage(),
@@ -136,8 +171,8 @@ export default class PeerConnection {
 	}
 
 	async handleCreatePeerAfterDesktopCapturerSourceIDWasSet(): Promise<void> {
-		// if peer already exists, replace the track instead of creating a new peer
-		if (this.peer !== NullSimplePeer && this.localStream) {
+		// If peer already exists, replace the track instead of tearing down WebRTC
+		if (this.peer !== null && this.localStream) {
 			try {
 				const oldTrack = this.localStream.getVideoTracks()[0];
 				if (!oldTrack) {
@@ -148,12 +183,16 @@ export default class PeerConnection {
 					return;
 				}
 
+				const captureOptions = this.getCaptureOptions();
 				const newStream = await getDesktopSourceStreamBySourceID(
 					this.desktopCapturerSourceID,
 					this.sourceDisplaySize?.width,
 					this.sourceDisplaySize?.height,
 					0.5,
 					1,
+					captureOptions.minFrameRate,
+					captureOptions.maxFrameRate,
+					captureOptions.cap,
 				);
 				const newVideoTrack = newStream.getVideoTracks()[0];
 
@@ -165,30 +204,20 @@ export default class PeerConnection {
 					return;
 				}
 
-				// store reference to old stream before replacement
 				const oldStream = this.localStream;
 
-				// replace the track in the existing peer
-				// replaceTrack will add the new track to the old stream
 				await this.peer.replaceTrack(oldTrack, newVideoTrack, oldStream);
 
-				// stop only the old track (it's already removed from the stream by replaceTrack)
 				oldTrack.stop();
-
-				// stop any remaining tracks in the old stream (should be none, but just in case)
-				// but don't stop the new track that was just added by replaceTrack
 				oldStream.getTracks().forEach((track) => {
 					if (track.id !== newVideoTrack.id) {
 						track.stop();
 					}
 				});
 
-				// update local stream reference to the new stream
-				// the new stream's track is now being used in the peer connection
 				this.localStream = newStream;
+				this.compatibleFrameSender.setStream(newStream);
 
-				// update sourceDisplaySize from actual stream to ensure correct resolution
-				// this is critical when switching sources to get the actual stream dimensions
 				if (
 					this.desktopCapturerSourceID.includes(
 						DesktopCapturerSourceType.SCREEN,
@@ -196,12 +225,10 @@ export default class PeerConnection {
 				) {
 					setDisplaySizeFromLocalStream(this);
 				} else {
-					// clear for window sources
 					this.sourceDisplaySize = undefined;
 				}
 			} catch (error) {
 				console.error('Failed to replace stream track:', error);
-				// fallback to creating a new peer if replacement fails
 				await this.createPeer();
 				if (!this.sourceDisplaySize) {
 					setDisplaySizeFromLocalStream(this);
@@ -228,7 +255,7 @@ export default class PeerConnection {
 	}
 
 	sendUserAllowedToConnect(): void {
-		this.sendEncryptedMessage({
+		void this.sendEncryptedMessage({
 			type: 'ALLOWED_TO_CONNECT',
 			payload: {},
 		});
@@ -264,20 +291,22 @@ export default class PeerConnection {
 		});
 	}
 
-	async sendEncryptedMessage(
-		payload: SendEncryptedMessagePayload,
-	): Promise<void> {
-		if (!this.socket) return;
-		if (!this.user) return;
-		if (!this.partner) return;
-		if (!this.partner.username) return;
-		const msg = await prepareMessage(payload, this.user);
-		this.socket.emit('MESSAGE', msg.toSend);
+	sendEncryptedMessage(payload: SendEncryptedMessagePayload): Promise<void> {
+		this.sendQueue = this.sendQueue
+			.then(async () => {
+				if (!this.socket || !this.user || !this.partner?.username) return;
+				const msg = await prepareMessage(payload, this.user);
+				this.socket.emit('MESSAGE', msg.toSend);
+			})
+			.catch((error: unknown) => {
+				console.error('Failed to send serialized socket message:', error);
+			});
+		return this.sendQueue;
 	}
 
 	receiveEncryptedMessage(payload: ReceiveEncryptedMessagePayload): void {
 		if (!this.user) return;
-		handleRecieveEncryptedMessage(this, payload);
+		void handleRecieveEncryptedMessage(this, payload);
 	}
 
 	callPeer(): void {
@@ -285,14 +314,15 @@ export default class PeerConnection {
 		if (this.isCallStarted) return;
 		this.isCallStarted = true;
 
-		this.signalsDataToCallUser.forEach((data: string) => {
-			this.sendEncryptedMessage({
+		const queuedSignals = this.signalsDataToCallUser.splice(0);
+		for (const data of queuedSignals) {
+			void this.sendEncryptedMessage({
 				type: 'CALL_USER',
 				payload: {
 					signalData: data,
 				},
 			});
-		});
+		}
 	}
 
 	createPeer(): Promise<void> {

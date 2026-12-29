@@ -1,0 +1,229 @@
+@font-face {
+	font-family: Supreme;
+	src: url('../fonts/Supreme-Regular.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+@font-face {
+	font-family: Supreme;
+	src: url('../fonts/Supreme-Bold.woff2') format('woff2');
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+html,
+body,
+#root {
+	height: 100%;
+}
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+body {
+	margin: 0;
+	overflow: hidden;
+	background: var(--bg);
+	color: var(--text);
+	font: 400 15px/1.45 var(--font);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	-webkit-tap-highlight-color: transparent;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+	margin: 0;
+}
+i,
+em {
+	font-style: normal;
+}
+svg {
+	flex: none;
+}
+button,
+input,
+textarea {
+	margin: 0;
+	font: inherit;
+	color: inherit;
+}
+button {
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+	touch-action: manipulation;
+}
+button:disabled {
+	cursor: not-allowed;
+}
+a {
+	color: var(--pri);
+}
+/* browsers without :focus-visible keep the plain ring, the others show it for the keyboard only. */
+button:focus,
+a:focus,
+input:focus {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+/* a dialog takes the focus when it opens. The ring belongs to what is inside it. */
+[role='dialog']:focus-visible,
+[role='alertdialog']:focus-visible {
+	outline: none;
+}
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible) {
+	outline: none;
+}
+.vw-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 46px;
+	height: auto;
+	padding: 11px 22px;
+	border-radius: 12px;
+	border: 1px solid transparent;
+	font: 700 16px/1.2 var(--font);
+	white-space: nowrap;
+	text-decoration: none;
+	transition:
+		transform 0.14s ease,
+		filter 0.18s ease,
+		background 0.18s ease,
+		color 0.18s ease;
+}
+.vw-btn.sm {
+	min-height: 38px;
+	padding: 8px 16px;
+	border-radius: 10px;
+	font-size: 14px;
+}
+.vw-btn:active {
+	transform: scale(0.98);
+}
+.vw-btn.pri {
+	background: linear-gradient(180deg, var(--pri-top), var(--pri-bot));
+	border-color: rgba(var(--pri-rgb), 0.6);
+	color: #ffffff;
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.3),
+		0 6px 18px rgba(var(--pri-rgb), 0.3);
+	text-shadow: 0 1px 1px rgba(10, 18, 70, 0.4);
+}
+.vw-btn.pri:hover {
+	filter: brightness(1.08);
+	transform: translateY(-1px);
+}
+.vw-btn.ghost {
+	background: var(--ter-bg);
+	border-color: var(--ter-line);
+	color: var(--text);
+}
+.vw-btn.ghost:hover {
+	background: var(--hover);
+}
+.vw-link {
+	background: transparent;
+	border: 0;
+	padding: 0;
+	color: var(--pri);
+	font: 700 14px/1.2 var(--font);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+[data-theme='dark'] .vw-link {
+	color: #9fb4f5;
+}
+.vw-switch {
+	position: relative;
+	flex: none;
+	width: 46px;
+	height: 27px;
+	padding: 0;
+	border-radius: 14px;
+	border: 1px solid var(--sw-line);
+	background: var(--sw-bg);
+	cursor: pointer;
+	transition:
+		background 0.2s,
+		border-color 0.2s;
+}
+.vw-switch span {
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 19px;
+	height: 19px;
+	border-radius: 50%;
+	background: var(--knob);
+	box-shadow: var(--knob-sh);
+	transition:
+		transform 0.22s cubic-bezier(0.3, 0.7, 0.4, 1),
+		background 0.2s;
+}
+.vw-switch.on {
+	background: var(--pri);
+	border-color: var(--pri);
+}
+.vw-switch.on span {
+	transform: translateX(19px);
+	background: #ffffff;
+}
+.vw-switch:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+[data-theme='light'] .vw-switch:disabled {
+	opacity: 1;
+	background: #e4e4ea;
+	border-color: #c9c9d2;
+}
+[data-theme='light'] .vw-switch:disabled span {
+	background: #fafafc;
+}
+.vw-btn.is-dis {
+	opacity: 0.45;
+	pointer-events: none;
+	box-shadow: none;
+}
+.vw-btn[aria-disabled='true'] {
+	opacity: 0.45;
+	cursor: not-allowed;
+	filter: saturate(0.6);
+}
+.vw-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+}
+.vw-mini {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+.vw-cut {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

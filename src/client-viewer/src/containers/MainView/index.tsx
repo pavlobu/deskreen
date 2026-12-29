@@ -1,27 +1,27 @@
-import { useEffect, useState, useCallback } from 'react';
-import { Grid } from 'react-flexbox-grid';
+import { useCallback, useEffect, useState } from 'react';
 import screenfull from 'screenfull';
-import './index.css';
-import PeerConnection from '../../features/PeerConnection';
-import {
-	VideoQuality,
-	type VideoQualityType,
-} from '../../features/VideoAutoQualityOptimizer/VideoQualityEnum';
 import ErrorDialog from '../../components/ErrorDialog';
 import {
 	ErrorMessage,
 	type ErrorMessageType,
 } from '../../components/ErrorDialog/ErrorMessageEnum';
-import ConnectionPropmpts from '../../containers/ConnectionPrompts';
+import { isCustomVideoPlayerSupported } from '../../components/VideoJSPlayer';
+import ConnectionPrompts from '../../containers/ConnectionPrompts';
 import PlayerView from '../../containers/PlayerView';
-import handleSetVideoQuality from './handleSetVideoQuality';
 import { DUMMY_MY_DEVICE_DETAILS } from '../../constants/appConstants';
-import handleNoConnectionTimeout from './handleNoConnectionTimeout';
-import handleCreatePeerConnection from './handleCreatePeerConnection';
-import handleRemoveDanglingReactRevealContainer from './handleRemoveDanglingReactRevealContainer';
-import handleDisplayingLoadingSharingIconLoop from './handleDisplayingLoadingSharingIconLoop';
+import type PeerConnection from '../../features/PeerConnection';
+import type { PlaybackSource } from '../../features/PeerConnection';
 import { ScreenSharingSource } from '../../features/PeerConnection/ScreenSharingSourceEnum';
+import {
+	VideoQuality,
+	type VideoQualityType,
+} from '../../features/VideoAutoQualityOptimizer/VideoQualityEnum';
+import { prefersNativeVideoPlayer } from '../../utils/videoDeviceCompatibility';
 import ConnectionIcon from './ConnectionIconEnum';
+import handleCreatePeerConnection from './handleCreatePeerConnection';
+import handleDisplayingLoadingSharingIconLoop from './handleDisplayingLoadingSharingIconLoop';
+import handleNoConnectionTimeout from './handleNoConnectionTimeout';
+import handleSetVideoQuality from './handleSetVideoQuality';
 import { LoadingSharingIconEnum } from './LoadingSharingIconEnum';
 import { useScreenViewingTracker } from './useScreenViewingTracker';
 
@@ -31,17 +31,23 @@ function MainView() {
 	const [promptStep, setPromptStep] = useState(1);
 	const [dialogErrorMessage, setDialogErrorMessage] =
 		useState<ErrorMessageType>(ErrorMessage.UNKNOWN_ERROR);
-	const [connectionIconType, setConnectionIconType] =
-		useState<ConnectionIconType>(ConnectionIcon.FEED);
+	const [, setConnectionIconType] = useState<ConnectionIconType>(
+		ConnectionIcon.FEED,
+	);
 	const [myDeviceDetails, setMyDeviceDetails] = useState<DeviceDetails>(
 		DUMMY_MY_DEVICE_DETAILS,
 	);
 
 	const [playing, setPlaying] = useState(true);
-	const [url, setUrl] = useState<MediaStream | null>(null);
+	const [url, setUrl] = useState<PlaybackSource | null>(null);
 	const [screenSharingSourceType, setScreenSharingSourceType] =
 		useState<ScreenSharingSourceType>(ScreenSharingSource.SCREEN);
-	const [isWithControls, setIsWithControls] = useState(!screenfull.isEnabled);
+	const [isWithControls, setIsWithControls] = useState(
+		() =>
+			!screenfull.isEnabled ||
+			prefersNativeVideoPlayer() ||
+			!isCustomVideoPlayerSupported(),
+	);
 	const [isShownTextPrompt, setIsShownTextPrompt] = useState(false);
 	const [isShownLoadingSharingIcon, setIsShownLoadingSharingIcon] =
 		useState(false);
@@ -93,10 +99,8 @@ function MainView() {
 	);
 
 	const handlePlayPause = useCallback(() => {
-		setPlaying(!playing);
-	}, [playing]);
-
-	useEffect(handleRemoveDanglingReactRevealContainer(url), [url]);
+		setPlaying((prev) => !prev);
+	}, []);
 
 	useEffect(
 		handleDisplayingLoadingSharingIconLoop({
@@ -117,16 +121,21 @@ function MainView() {
 		dialogErrorMessage,
 	});
 
+	const isStreaming = url !== null;
+
 	return (
-		<Grid>
-			<ConnectionPropmpts
-				myDeviceDetails={myDeviceDetails}
-				isShownTextPrompt={isShownTextPrompt}
-				promptStep={promptStep}
-				connectionIconType={connectionIconType}
-				spinnerIconType={loadingSharingIconType}
-				isShownSpinnerIcon={isShownLoadingSharingIcon}
-			/>
+		<>
+			{!isStreaming ? (
+				<ConnectionPrompts
+					myDeviceDetails={myDeviceDetails}
+					isShownTextPrompt={isShownTextPrompt}
+					promptStep={promptStep}
+					errorMessage={dialogErrorMessage}
+					isErrorOpen={isErrorDialogOpen}
+					onRetry={() => window.location.reload()}
+				/>
+			) : null}
+
 			<PlayerView
 				streamUrl={url}
 				screenSharingSourceType={screenSharingSourceType}
@@ -137,13 +146,18 @@ function MainView() {
 				setPlaying={setPlaying}
 				setVideoQuality={setVideoQuality}
 				videoQuality={videoQuality}
+				myDeviceDetails={myDeviceDetails}
+				peer={peer}
 			/>
-			<ErrorDialog
-				errorMessage={dialogErrorMessage}
-				isOpen={isErrorDialogOpen}
-				setIsOpen={setIsErrorDialogOpen}
-			/>
-		</Grid>
+
+			{isStreaming ? (
+				<ErrorDialog
+					errorMessage={dialogErrorMessage}
+					isOpen={isErrorDialogOpen}
+					setIsOpen={setIsErrorDialogOpen}
+				/>
+			) : null}
+		</>
 	);
 }
 

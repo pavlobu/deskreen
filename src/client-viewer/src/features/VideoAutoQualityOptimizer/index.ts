@@ -20,6 +20,12 @@ export default class VideoAutoQualityOptimizer {
 
 	isRequestedHalfQuality = false;
 
+	private intervalId: ReturnType<typeof setInterval> | null = null;
+
+	private prepareTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+	private enabledCheck: () => boolean = () => true;
+
 	goodQualityCallback = () => {
 		// noop until callbacks are provided
 	};
@@ -27,6 +33,10 @@ export default class VideoAutoQualityOptimizer {
 	halfQualityCallbak = () => {
 		// noop until callbacks are provided
 	};
+
+	setEnabledCheck(check: () => boolean) {
+		this.enabledCheck = check;
+	}
 
 	setGoodQualityCallback(callback: () => void) {
 		this.goodQualityCallback = callback;
@@ -36,13 +46,50 @@ export default class VideoAutoQualityOptimizer {
 		this.halfQualityCallbak = callback;
 	}
 
+	stop() {
+		if (this.prepareTimeoutId !== null) {
+			clearTimeout(this.prepareTimeoutId);
+			this.prepareTimeoutId = null;
+		}
+		if (this.intervalId !== null) {
+			clearInterval(this.intervalId);
+			this.intervalId = null;
+		}
+		this.prevFrame = undefined;
+		this.largeMismatchFramesCount = 0;
+		this.isRequestedHalfQuality = false;
+	}
+
 	startOptimizationLoop() {
+		this.stop();
 		this.prepareCanvasAndVideo();
-		setInterval(() => {
+		this.intervalId = setInterval(() => {
+			// Skip GPU->CPU canvas readback completely unless Auto quality is active
+			// and the page + video are actually visible and decoding.
+			if (!this.enabledCheck()) {
+				this.prevFrame = undefined;
+				return;
+			}
+			if (typeof document !== 'undefined' && document.hidden) {
+				return;
+			}
+			if (!this.video || !this.video.isConnected) {
+				this.findAndSetVideoInternalVariable(document);
+			}
+			if (!this.canvas || !this.canvas.isConnected) {
+				this.findAndSetCanvasInternalVariable(document);
+			}
+			if (
+				!this.video ||
+				this.video.paused ||
+				this.video.ended ||
+				this.video.readyState < 2
+			) {
+				return;
+			}
 			try {
 				this.doFrameComparisonAndQualityOptimization();
 			} catch (e) {
-				// some errors may be thrown here, better ignore them in production
 				if (process.env.NODE_ENV === 'development') {
 					console.error(e);
 				}
@@ -69,29 +116,30 @@ export default class VideoAutoQualityOptimizer {
 			const mismatchInPercent =
 				this.getPreviousAndCurrentFrameMismatchInPercent(imageData);
 			this.handleFramesMismatch(mismatchInPercent);
-		} catch (_e) {
-			// usually frames size mismatch thrown here, so can be ignored as it happens
-			// often when changing sharing window size
-			// so logging this error may be not necessary
+		} catch {
+			// Frame size changes when source window resizes; ignore single-tick mismatch
 		}
 
 		this.prevFrame = imageData;
 	}
 
-	findAndSetVideoInternalVariable(document: Document) {
-		this.video = document.querySelector(
-			`#${PLAYER_WRAPPER_ID} > video`,
-		) as HTMLVideoElement;
+	findAndSetVideoInternalVariable(doc: Document) {
+		this.video =
+			(doc.querySelector(
+				`#${PLAYER_WRAPPER_ID} video`,
+			) as HTMLVideoElement | null) ?? undefined;
 	}
 
-	findAndSetCanvasInternalVariable(document: Document) {
-		this.canvas = document.querySelector(
-			`#${COMPARISON_CANVAS_ID}`,
-		) as HTMLCanvasElement;
+	findAndSetCanvasInternalVariable(doc: Document) {
+		this.canvas =
+			(doc.querySelector(
+				`#${COMPARISON_CANVAS_ID}`,
+			) as HTMLCanvasElement | null) ?? undefined;
 	}
 
 	prepareCanvasAndVideo() {
-		setTimeout(() => {
+		this.prepareTimeoutId = setTimeout(() => {
+			this.prepareTimeoutId = null;
 			this.findAndSetVideoInternalVariable(document);
 			this.findAndSetCanvasInternalVariable(document);
 		}, 1000);
@@ -104,14 +152,18 @@ export default class VideoAutoQualityOptimizer {
 	}
 
 	validateVideoWidthAndHeight() {
-		if (this.video?.videoWidth === 0 || this.video?.videoHeight === 0) {
+		if (
+			!this.video ||
+			this.video.videoWidth === 0 ||
+			this.video.videoHeight === 0
+		) {
 			throw new VideoDimensionsAreWrongError();
 		}
 	}
 
 	validateBeforeCalculations() {
-		this.validateVideoWidthAndHeight();
 		this.validateVideoIsDefined();
+		this.validateVideoWidthAndHeight();
 		this.validateCanvasIsDefined();
 	}
 
@@ -129,20 +181,27 @@ export default class VideoAutoQualityOptimizer {
 
 	scaleCanvas() {
 		if (!this.canvas || !this.video) return;
-		this.canvas.width = this.video.videoWidth * CANVAS_SCALE_MULTIPLIER;
-		this.canvas.height = this.video.videoHeight * CANVAS_SCALE_MULTIPLIER;
+		this.canvas.width = Math.max(
+			1,
+			Math.round(this.video.videoWidth * CANVAS_SCALE_MULTIPLIER),
+		);
+		this.canvas.height = Math.max(
+			1,
+			Math.round(this.video.videoHeight * CANVAS_SCALE_MULTIPLIER),
+		);
 	}
 
 	drawVideoFrameToCanvas() {
-		if (!this.video) return;
+		if (!this.video || !this.canvas) return;
 		this.canvas
-			?.getContext('2d')
+			.getContext('2d', { willReadFrequently: true })
 			?.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
 	}
 
 	getImageDataFromCanvas() {
+		if (!this.canvas) return undefined;
 		return this.canvas
-			?.getContext('2d')
+			.getContext('2d', { willReadFrequently: true })
 			?.getImageData(0, 0, this.canvas.width, this.canvas.height);
 	}
 

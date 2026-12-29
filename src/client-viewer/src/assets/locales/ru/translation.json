@@ -67,5 +67,16 @@
 	"Data goes to: Google Analytics. See their privacy policy.": "Данные отправляются в: Google Analytics. Ознакомьтесь с их политикой конфиденциальности.",
 	"Accept": "Принять",
 	"Disagree": "Отклонить",
-	"re-initiate-connection": "Повторить подключение"
+	"re-initiate-connection": "Повторить подключение",
+	"Data goes to: Google Analytics. See": "Данные передаются в Google Analytics. См.",
+	"vw-default-player-desc": "Использовать встроенный плеер браузера (рекомендуется для iPad, iPhone и старых устройств).",
+	"vw-exit-fullscreen": "Выйти",
+	"vw-fullscreen": "Полный экран",
+	"vw-hide-bar": "Скрыть панель",
+	"vw-language": "Язык",
+	"vw-menu": "Меню",
+	"vw-quality": "Качество видео",
+	"vw-quality-window-note": "Выбор качества доступен при показе всего экрана.",
+	"vw-show-bar": "Показать панель",
+	"vw-tap-to-start": "Нажмите, чтобы начать воспроизведение"
 }

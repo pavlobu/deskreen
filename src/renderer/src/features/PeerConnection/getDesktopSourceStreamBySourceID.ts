@@ -1,3 +1,34 @@
+function snapEven(value: number): number {
+	return Math.max(2, Math.floor(value / 2) * 2);
+}
+
+export interface CaptureResolutionCap {
+	maxWidth?: number;
+	maxHeight?: number;
+}
+
+function clampDimensions(
+	width: number,
+	height: number,
+	cap?: CaptureResolutionCap,
+): { width: number; height: number } {
+	let targetWidth = width;
+	let targetHeight = height;
+	if (cap?.maxWidth && cap?.maxHeight) {
+		const ratio = Math.min(
+			1,
+			cap.maxWidth / targetWidth,
+			cap.maxHeight / targetHeight,
+		);
+		targetWidth *= ratio;
+		targetHeight *= ratio;
+	}
+	return {
+		width: snapEven(targetWidth),
+		height: snapEven(targetHeight),
+	};
+}
+
 async function getStreamWithSource(
 	chromeMediaSource: 'desktop' | 'screen',
 	sourceID: string,
@@ -7,8 +38,19 @@ async function getStreamWithSource(
 	maxSizeMultiplier: number,
 	minFrameRate: number,
 	maxFrameRate: number,
+	cap?: CaptureResolutionCap,
 ): Promise<MediaStream> {
 	if (width && height) {
+		const maxDims = clampDimensions(
+			width * maxSizeMultiplier,
+			height * maxSizeMultiplier,
+			cap,
+		);
+		const minDims = clampDimensions(
+			Math.min(width * minSizeMultiplier, maxDims.width),
+			Math.min(height * minSizeMultiplier, maxDims.height),
+			cap,
+		);
 		return navigator.mediaDevices.getUserMedia({
 			audio: false,
 			video: {
@@ -16,10 +58,10 @@ async function getStreamWithSource(
 				mandatory: {
 					chromeMediaSource,
 					chromeMediaSourceId: sourceID,
-					minWidth: width * minSizeMultiplier,
-					maxWidth: width * maxSizeMultiplier,
-					minHeight: height * minSizeMultiplier,
-					maxHeight: height * maxSizeMultiplier,
+					minWidth: minDims.width,
+					maxWidth: maxDims.width,
+					minHeight: minDims.height,
+					maxHeight: maxDims.height,
 					minFrameRate,
 					maxFrameRate,
 				},
@@ -27,16 +69,22 @@ async function getStreamWithSource(
 		});
 	}
 
+	const mandatory: Record<string, unknown> = {
+		chromeMediaSource,
+		chromeMediaSourceId: sourceID,
+		minFrameRate,
+		maxFrameRate,
+	};
+	if (cap?.maxWidth && cap?.maxHeight) {
+		mandatory.maxWidth = snapEven(cap.maxWidth);
+		mandatory.maxHeight = snapEven(cap.maxHeight);
+	}
+
 	return navigator.mediaDevices.getUserMedia({
 		audio: false,
 		video: {
 			// @ts-ignore: mandatory is supported in chromium but missing in types
-			mandatory: {
-				chromeMediaSource,
-				chromeMediaSourceId: sourceID,
-				minFrameRate,
-				maxFrameRate,
-			},
+			mandatory,
 		},
 	});
 }
@@ -49,6 +97,7 @@ export default async (
 	maxSizeMultiplier = 1,
 	minFrameRate = 15,
 	maxFrameRate = 60,
+	cap?: CaptureResolutionCap,
 ): Promise<MediaStream> => {
 	try {
 		return await getStreamWithSource(
@@ -60,6 +109,7 @@ export default async (
 			maxSizeMultiplier,
 			minFrameRate,
 			maxFrameRate,
+			cap,
 		);
 	} catch (desktopError) {
 		console.warn(
@@ -75,6 +125,7 @@ export default async (
 			maxSizeMultiplier,
 			minFrameRate,
 			maxFrameRate,
+			cap,
 		);
 	}
 };

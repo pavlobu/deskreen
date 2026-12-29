@@ -2,12 +2,16 @@
 .video-js .vjs-tech {
 	width: 100% !important;
 	height: 100% !important;
-	background-color: #000 !important;
+	background-color: transparent !important;
 }
 
 .video-js .vjs-tech,
 .video-js .vjs-tech[style] {
 	object-fit: contain !important;
+}
+
+.video-js.vjs-has-started .vjs-loading-spinner {
+	display: none;
 }
 
 :fullscreen .video-js,
@@ -17,5 +21,7 @@
 	width: 100% !important;
 	height: 100% !important;
 	object-fit: contain !important;
-	background-color: #000 !important;
+	background-color: transparent !important;
 }
+
+

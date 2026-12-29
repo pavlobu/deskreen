@@ -1,33 +1,24 @@
-import React from 'react';
-import { Row, Col } from 'react-flexbox-grid';
+import type React from 'react';
 import ShareEntireScreenOrAppWindowControlGroup from '../ShareAppOrScreenControlGroup';
+import type { Device } from '../../../../common/Device';
 
-interface ChooseAppOrScreeenStepProps {
+interface ChooseAppOrScreenStepProps {
 	handleNextEntireScreen: () => void;
 	handleNextApplicationWindow: () => void;
+	connectedDevice?: Device | null;
 }
 
-const ChooseAppOrScreenStep: React.FC<ChooseAppOrScreeenStepProps> = ({
+const ChooseAppOrScreenStep: React.FC<ChooseAppOrScreenStepProps> = ({
 	handleNextEntireScreen,
 	handleNextApplicationWindow,
-}: ChooseAppOrScreeenStepProps) => {
+	connectedDevice,
+}) => {
 	return (
-		<Row style={{ width: '100%' }}>
-			<Col xs={12}>
-				<Row center="xs">
-					<Col xs={6}>
-						<Row center="xs">
-							<Col>
-								<ShareEntireScreenOrAppWindowControlGroup
-									handleNextEntireScreen={handleNextEntireScreen}
-									handleNextApplicationWindow={handleNextApplicationWindow}
-								/>
-							</Col>
-						</Row>
-					</Col>
-				</Row>
-			</Col>
-		</Row>
+		<ShareEntireScreenOrAppWindowControlGroup
+			handleNextEntireScreen={handleNextEntireScreen}
+			handleNextApplicationWindow={handleNextApplicationWindow}
+			connectedDevice={connectedDevice}
+		/>
 	);
 };
 

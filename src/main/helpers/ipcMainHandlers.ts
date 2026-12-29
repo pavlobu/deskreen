@@ -497,7 +497,64 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		return checkScreenRecordingPermission();
 	});
 
+	ipcMain.handle(IpcEvents.SetInterfaceZoom, (_, factor: unknown) => {
+		if (typeof factor !== 'number' || !Number.isFinite(factor)) {
+			return;
+		}
+		const clamped = Math.min(1.5, Math.max(0.8, factor));
+		if (!mainWindow.isDestroyed()) {
+			mainWindow.webContents.setZoomFactor(clamped);
+		}
+	});
+
 	ipcMain.handle(IpcEvents.RelaunchApp, () => {
+		app.releaseSingleInstanceLock();
+		app.relaunch();
+		app.exit(0);
+	});
+
+	ipcMain.handle(IpcEvents.ResetAppSettingsAndRestart, async () => {
+		const deskreenGlobal = getDeskreenGlobal();
+		try {
+			deskreenGlobal.connectedDevicesService.disconnectAllDevices();
+			deskreenGlobal.sharingSessionService.sharingSessions.forEach(
+				(sharingSession: SharingSession) => {
+					sharingSession.denyConnectionForPartner();
+					sharingSession.disconnectByHostMachineUser();
+					sharingSession.destroy();
+				},
+			);
+			deskreenGlobal.sharingSessionService.sharingSessions.clear();
+			deskreenGlobal.sharingSessionService.waitingForConnectionSharingSession =
+				null;
+			deskreenGlobal.rendererWebrtcHelpersService.helpers.forEach(
+				(helperWindow) => {
+					if (!helperWindow.isDestroyed()) {
+						helperWindow.close();
+					}
+				},
+			);
+			deskreenGlobal.rendererWebrtcHelpersService.helpers.clear();
+		} catch (error) {
+			console.error('Failed to tear down sessions before reset:', error);
+		}
+
+		try {
+			if (!mainWindow.isDestroyed()) {
+				mainWindow.webContents.setZoomFactor(1);
+				await mainWindow.webContents.session.clearStorageData({
+					storages: ['localstorage', 'cookies', 'indexdb', 'cachestorage'],
+				});
+			}
+		} catch (error) {
+			console.error('Failed to clear renderer storage before reset:', error);
+		}
+
+		// Clear persistent Electron store synchronously last so next launch starts fresh
+		// with default language ('en') and first-start Hello welcome screen.
+		store.clear();
+
+		app.releaseSingleInstanceLock();
 		app.relaunch();
 		app.exit(0);
 	});

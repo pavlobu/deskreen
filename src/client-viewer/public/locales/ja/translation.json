@@ -79,5 +79,16 @@
 	"Enable Analytics": "分析を有効にする",
 	"Disable Analytics": "分析を無効にする",
 	"Click the Disable button below to stop tracking. (We'll respect this choice, but you might miss out on future improvements based on collective feedback.)": "下の無効ボタンをクリックして追跡を停止します。（この選択を尊重しますが、集団フィードバックに基づく将来の改善を見逃す可能性があります。）",
-	"their privacy policy": "プライバシーポリシー"
+	"their privacy policy": "プライバシーポリシー",
+	"Data goes to: Google Analytics. See": "データ送信先: Google Analytics。参照:",
+	"vw-default-player-desc": "ブラウザ標準のビデオプレーヤーを使用（iPad・iPhone・旧端末で推奨）。",
+	"vw-exit-fullscreen": "解除",
+	"vw-fullscreen": "全画面",
+	"vw-hide-bar": "バーを隠す",
+	"vw-language": "言語",
+	"vw-menu": "メニュー",
+	"vw-quality": "画質",
+	"vw-quality-window-note": "画質変更は画面全体を共有しているときに利用できます。",
+	"vw-show-bar": "操作バーを表示",
+	"vw-tap-to-start": "タップして再生を開始"
 }

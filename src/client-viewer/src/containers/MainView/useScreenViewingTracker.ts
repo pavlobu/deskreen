@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { trackAnalyticsEvent } from '../../utils/analytics';
 import { type ErrorMessageType } from '../../components/ErrorDialog/ErrorMessageEnum';
+import type { PlaybackSource } from '../../features/PeerConnection';
 
 interface UseScreenViewingTrackerParams {
-	streamUrl: MediaStream | null;
+	streamUrl: PlaybackSource | null;
 	isPlaying: boolean;
 	isErrorDialogOpen: boolean;
 	dialogErrorMessage: ErrorMessageType;

@@ -45,5 +45,16 @@
 	"Unpair": "Unpair",
 	"Session ID": "Session ID",
 	"Click to boost video stream if it is lagging": "Click to boost video stream if it is lagging",
-	"re-initiate-connection": "Re-initiate Connection"
+	"re-initiate-connection": "Re-initiate Connection",
+	"Data goes to: Google Analytics. See": "Data goes to: Google Analytics. See",
+	"vw-default-player-desc": "Use the browser’s built-in video player (recommended for iPad, iPhone, and older devices).",
+	"vw-exit-fullscreen": "Exit Full",
+	"vw-fullscreen": "Full Screen",
+	"vw-hide-bar": "Hide bar",
+	"vw-language": "Language",
+	"vw-menu": "Menu",
+	"vw-quality": "Video Quality",
+	"vw-quality-window-note": "Quality adjustment is available when sharing an entire screen.",
+	"vw-show-bar": "Show controls",
+	"vw-tap-to-start": "Tap to start video playback"
 }

@@ -1,70 +1,28 @@
-import { useState, useCallback, useEffect } from 'react';
-import { Button, Icon, ControlGroup, Text } from '@blueprintjs/core';
-import { createStyles, makeStyles } from '@material-ui/core/styles';
-import ChooseAppOrScreenOverlay from './StepsOfStepper/ChooseAppOrScreenOverlay/ChooseAppOrScreenOverlay';
+import type React from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import ChooseAppOrScreenOverlay from './StepsOfStepper/ChooseAppOrScreenOverlay/ChooseAppOrScreenOverlay';
 import { IpcEvents } from '../../../common/IpcEvents.enum';
+import type { Device } from '../../../common/Device';
+import Icon from '@renderer/ui/Icon';
 
 interface ShareAppOrScreenControlGroupProps {
 	handleNextEntireScreen: () => void;
 	handleNextApplicationWindow: () => void;
+	connectedDevice?: Device | null;
 }
 
-const useStyles = makeStyles(() =>
-	createStyles({
-		controlGroupRoot: {
-			width: '500px',
-			display: 'flex',
-			position: 'relative',
-			left: '20px',
-		},
-		shareEntireScreenButton: {
-			height: '180px',
-			width: '50%',
-			color: 'white',
-			fontSize: '20px',
-			borderRadius: '20px 0px 0px 20px !important',
-			textAlign: 'center',
-		},
-		shareEntireScreenButtonIcon: { marginBottom: '20px' },
-		shareAppButton: {
-			height: '180px',
-			width: '50%',
-			borderRadius: '0px 20px 20px 0px !important',
-			color: 'white',
-			fontSize: '20px',
-			textAlign: 'center',
-			backgroundColor: '#48AFF0 !important',
-			'&:hover': {
-				backgroundColor: '#4097ce !important',
-			},
-		},
-		shareAppButtonIcon: { marginBottom: '20px' },
-		orDecorationButton: {
-			height: '38px',
-			width: '40px',
-			borderRadius: '100px !important',
-			position: 'relative',
-			top: '70px',
-			left: '-190px !important',
-			cursor: 'default',
-		},
-	}),
-);
-
-export default function ShareAppOrScreenControlGroup(
-	props: ShareAppOrScreenControlGroupProps,
-) {
-	const { handleNextEntireScreen, handleNextApplicationWindow } = props;
-	const classes = useStyles();
+export default function ShareAppOrScreenControlGroup({
+	handleNextEntireScreen,
+	handleNextApplicationWindow,
+	connectedDevice,
+}: ShareAppOrScreenControlGroupProps): React.ReactElement {
 	const { t } = useTranslation();
 
 	const [isChooseAppOrScreenOverlayOpen, setChooseAppOrScreenOverlayOpen] =
 		useState(false);
-
 	const [isEntireScreenToShareChosen, setEntireScreenToShareChosen] =
 		useState(false);
-
 	const [isWaylandSession, setIsWaylandSession] = useState(false);
 
 	useEffect(() => {
@@ -84,10 +42,6 @@ export default function ShareAppOrScreenControlGroup(
 		return () => {
 			cancelled = true;
 		};
-	}, []);
-
-	const handleOpenChooseAppOrScreenOverlay = useCallback(() => {
-		setChooseAppOrScreenOverlayOpen(true);
 	}, []);
 
 	const handleCloseChooseAppOrScreenOverlay = useCallback(() => {
@@ -124,75 +78,26 @@ export default function ShareAppOrScreenControlGroup(
 		[handleNextApplicationWindow, handleNextEntireScreen],
 	);
 
-	const handleChooseAppOverlayOpen = useCallback(() => {
-		if (isWaylandSession) {
-			void handleWaylandShare('window');
-			return;
-		}
-		setEntireScreenToShareChosen(false);
-		handleOpenChooseAppOrScreenOverlay();
-	}, [
-		handleOpenChooseAppOrScreenOverlay,
-		handleWaylandShare,
-		isWaylandSession,
-	]);
-
 	const handleChooseEntireScreenOverlayOpen = useCallback(() => {
 		if (isWaylandSession) {
 			void handleWaylandShare('screen');
 			return;
 		}
 		setEntireScreenToShareChosen(true);
-		handleOpenChooseAppOrScreenOverlay();
-	}, [
-		handleOpenChooseAppOrScreenOverlay,
-		handleWaylandShare,
-		isWaylandSession,
-	]);
+		setChooseAppOrScreenOverlayOpen(true);
+	}, [handleWaylandShare, isWaylandSession]);
 
-	return (
-		<>
-			<ControlGroup
-				id="share-screen-or-app-btn-group"
-				className={classes.controlGroupRoot}
-				fill
-				vertical={false}
-				style={{ width: '380px' }}
-			>
-				<Button
-					className={classes.shareEntireScreenButton}
-					intent="primary"
-					onClick={handleChooseEntireScreenOverlayOpen}
-				>
-					<Icon
-						className={classes.shareEntireScreenButtonIcon}
-						icon="desktop"
-						size={100}
-						color="white"
-					/>
-					<Text className="bp3-running-text">{t('entire-screen')}</Text>
-				</Button>
-				<Button
-					className={classes.shareAppButton}
-					intent="primary"
-					onClick={handleChooseAppOverlayOpen}
-				>
-					<Icon
-						className={classes.shareAppButtonIcon}
-						icon="application"
-						size={100}
-						color="white"
-					/>
-					<Text className="bp3-running-text">{t('application-window')}</Text>
-				</Button>
-				<Button
-					active
-					className={classes.orDecorationButton}
-					style={{ zIndex: 999 }}
-				>
-					{t('or')}
-				</Button>
-			</ControlGroup>
+	const handleChooseAppOverlayOpen = useCallback(() => {
+		if (isWaylandSession) {
+			void handleWaylandShare('window');
+			return;
+		}
+		setEntireScreenToShareChosen(false);
+		setChooseAppOrScreenOverlayOpen(true);
+	}, [handleWaylandShare, isWaylandSession]);
+
+	if (isChooseAppOrScreenOverlayOpen) {
+		return (
 			<ChooseAppOrScreenOverlay
 				isEntireScreenToShareChosen={isEntireScreenToShareChosen}
 				isChooseAppOrScreenOverlayOpen={isChooseAppOrScreenOverlayOpen}
@@ -201,6 +106,98 @@ export default function ShareAppOrScreenControlGroup(
 				handleNextApplicationWindow={handleNextApplicationWindow}
 				isWaylandSession={isWaylandSession}
 			/>
-		</>
+		);
+	}
+
+	const deviceSummary = connectedDevice
+		? [
+				[connectedDevice.deviceBrowser, connectedDevice.deviceOS]
+					.filter(Boolean)
+					.join(' · '),
+				connectedDevice.deviceIP,
+			]
+				.filter(Boolean)
+				.join(' · ')
+		: '';
+
+	return (
+		<section className="ce-picker-panel" id="secure-select">
+			<div className="picker-kinds">
+				<div>
+					<h2 className="picker-heading">
+						{t('choose-entire-screen-or-app-window-you-want-to-share')}
+					</h2>
+					{deviceSummary ? (
+						<p className="picker-subtitle" translate="no">
+							<bdi>{deviceSummary}</bdi>
+						</p>
+					) : null}
+				</div>
+
+				<div id="share-screen-or-app-btn-group" className="dk-source-kinds">
+					<button
+						type="button"
+						className="dk-source-kind dk-source-kind--screen"
+						onClick={handleChooseEntireScreenOverlayOpen}
+					>
+						<span className="dk-source-kind__preview" aria-hidden="true">
+							<span className="dk-source-kind__art">
+								<i />
+								<i />
+							</span>
+						</span>
+						<span className="dk-source-kind__row">
+							<span className="dk-source-kind__icon" aria-hidden="true">
+								<Icon name="device-desktop" size={22} />
+							</span>
+							<span className="dk-source-kind__text">
+								<span className="dk-source-kind__title">
+									{t('entire-screen')}
+								</span>
+								<span className="dk-source-kind__sub">
+									{t('select-entire-screen-to-share')}
+								</span>
+							</span>
+							<span className="dk-source-kind__go" aria-hidden="true">
+								<Icon name="chevron-right" size={20} />
+							</span>
+						</span>
+					</button>
+
+					<span className="picker-or" aria-hidden="true">
+						{t('or')}
+					</span>
+
+					<button
+						type="button"
+						className="dk-source-kind dk-source-kind--window"
+						onClick={handleChooseAppOverlayOpen}
+					>
+						<span className="dk-source-kind__preview" aria-hidden="true">
+							<span className="dk-source-kind__art">
+								<i />
+								<i />
+							</span>
+						</span>
+						<span className="dk-source-kind__row">
+							<span className="dk-source-kind__icon" aria-hidden="true">
+								<Icon name="app-window" size={22} />
+							</span>
+							<span className="dk-source-kind__text">
+								<span className="dk-source-kind__title">
+									{t('application-window')}
+								</span>
+								<span className="dk-source-kind__sub">
+									{t('select-app-window-to-share')}
+								</span>
+							</span>
+							<span className="dk-source-kind__go" aria-hidden="true">
+								<Icon name="chevron-right" size={20} />
+							</span>
+						</span>
+					</button>
+				</div>
+			</div>
+		</section>
 	);
 }

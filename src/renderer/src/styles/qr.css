@@ -1,0 +1,69 @@
+/* QR: card button, full-screen QR, print sheet. The QR image itself is drawn by the host. */
+.dk-qr {
+	position: relative; display: grid; place-items: center; flex: none;
+	width: 216px; height: 216px; padding: var(--space-8);
+	border: 1px solid var(--border); border-radius: var(--radius-16);
+	/* QR codes need dark modules on a light ground in both themes for every phone camera. */
+	background: #FFFFFF; /* dk-lint-allow-colour: QR ground must stay white */
+	cursor: zoom-in;
+	transition: transform var(--dur-ui) var(--ease-out), box-shadow var(--dur-ui);
+}
+.dk-qr:hover { transform: scale(1.02); box-shadow: var(--shadow-lift); }
+.dk-qr__img { width: 100%; height: 100%; image-rendering: pixelated; }
+.dk-qr__wait { color: rgba(0, 0, 0, .25); animation: dk-breathe 1.6s ease-in-out infinite; }
+
+.dk-qr-full {
+	position: fixed; inset: 0; z-index: var(--z-dialog);
+	display: flex; flex-direction: column; align-items: center; gap: var(--space-16);
+	width: 100%; padding: var(--space-32);
+	border: 0; background: var(--dialog-scrim);
+	-webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+	color: var(--text); cursor: zoom-out;
+	overflow-y: auto; overscroll-behavior: contain;
+	scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent;
+	animation: dk-fade var(--dur-scrim) ease;
+}
+.dk-qr-full > * { flex: none; }
+.dk-qr-full > :first-child { margin-top: auto; }
+.dk-qr-full > :last-child { margin-bottom: auto; }
+@supports not (scrollbar-color: auto) {
+	.dk-qr-full { scrollbar-width: auto; }
+	.dk-qr-full::-webkit-scrollbar { width: 10px; height: 10px; }
+	.dk-qr-full::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--scrollbar) padding-box; }
+	.dk-qr-full::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-hover); }
+	.dk-qr-full::-webkit-scrollbar-track, .dk-qr-full::-webkit-scrollbar-corner { background: transparent; }
+}
+.dk-qr-full:focus-visible { outline: none; }
+.dk-qr-full__title { font-size: var(--fs-panel); font-weight: 700; }
+.dk-qr-full__frame {
+	display: block; padding: var(--space-16); border-radius: var(--radius-22);
+	background: #FFFFFF; /* dk-lint-allow-colour: QR ground must stay white */
+	box-shadow: var(--shadow-3);
+	animation: dk-pop var(--dur-ui) var(--ease-out);
+}
+.dk-qr-full__img { width: min(62vh, 62vw, 560px); height: min(62vh, 62vw, 560px); image-rendering: pixelated; }
+.dk-qr-full__or, .dk-qr-full__hint { font-size: var(--fs-small); color: var(--text-2); }
+.dk-qr-full__hint { margin-top: var(--space-8); color: var(--text-3); }
+.dk-qr-full__addresses { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: var(--space-8) var(--space-14); max-width: 90vw; }
+.dk-qr-full__address { font-size: 26px; font-weight: 700; color: var(--text-strong); user-select: text; -webkit-user-select: text; }
+.dk-qr-full__sep { font-size: var(--fs-small); color: var(--text-3); }
+
+/* Print sheet: hidden on screen; when printing, it is the only thing on the page. */
+.dk-print-sheet { display: none; }
+@media print {
+	@page { margin: 16mm; }
+	html, body { background: #FFFFFF !important; color: #000000 !important; } /* dk-lint-allow-colour: paper */
+	body > :not(.dk-print-sheet) { display: none !important; }
+	.dk-print-sheet {
+		display: flex !important; flex-direction: column; align-items: center; gap: 8mm;
+		padding-top: 10mm; text-align: center;
+		color: #000000; /* dk-lint-allow-colour: paper */
+		font-family: var(--font-ui);
+	}
+	.dk-print__brand { font-size: 14pt; font-weight: 700; letter-spacing: .02em; }
+	.dk-print__title { font-size: 26pt; font-weight: 700; }
+	.dk-print__qr { width: 110mm; height: 110mm; image-rendering: pixelated; }
+	.dk-print__or { font-size: 12pt; color: #444444; } /* dk-lint-allow-colour: paper */
+	.dk-print__addresses { display: flex; flex-direction: column; gap: 3mm; }
+	.dk-print__address { font-family: var(--font-mono); font-size: 18pt; font-weight: 700; }
+}

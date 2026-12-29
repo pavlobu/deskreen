@@ -1,0 +1,181 @@
+/* Overlays: popover and menu, tooltip, dialog, details list, toasts.
+   Stacking (low to high): scrim 4, off card 5, header 6, panel 10, popover 30, toast 46, dialog 50, tooltip 60. */
+.dk-popover {
+	position: fixed; z-index: var(--z-popover);
+	animation: dk-pop var(--dur-ui) var(--ease-out);
+	transform-origin: top left;
+}
+.dk-popover[data-side="top"] { transform-origin: bottom left; }
+dialog .dk-popover { z-index: 1; }
+
+.dk-menu {
+	min-width: 220px; max-height: calc(100vh - 32px); padding: var(--space-6);
+	border: 1px solid var(--border-strong); border-radius: var(--radius-14);
+	background: var(--popover); box-shadow: var(--shadow-2);
+	overflow-y: auto; overscroll-behavior: contain;
+	scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent;
+}
+.dk-menu__item {
+	display: flex; align-items: center; gap: var(--space-10);
+	width: 100%; min-height: 36px; padding: var(--space-8) var(--space-10);
+	border: 0; border-radius: var(--radius-9);
+	background: transparent; color: var(--text-1);
+	font-size: var(--fs-small); text-align: left;
+}
+.dk-menu__item:is(:hover, :focus-visible) { background: var(--nav-hover); color: var(--text); outline: none; }
+.dk-menu__item .dk-icon { color: var(--text-3); }
+.dk-menu__item--danger { color: var(--err-text); }
+.dk-menu__item--danger .dk-icon { color: currentColor; }
+.dk-menu__item--danger:is(:hover, :focus-visible) { background: rgba(var(--err-rgb), .12); color: var(--err-text); }
+.dk-menu__trailing { margin-left: auto; font-size: var(--fs-micro); color: var(--text-3); }
+.dk-menu__separator { height: 1px; margin: var(--space-6) var(--space-4); background: var(--divider); }
+.dk-menu__header { padding: var(--space-8) var(--space-10) var(--space-10); border-bottom: 1px solid var(--divider); margin-bottom: var(--space-6); }
+
+.dk-tooltip {
+	position: fixed; z-index: var(--z-tooltip);
+	max-width: 280px; padding: var(--space-6) var(--space-10);
+	border-radius: var(--radius-10);
+	background: var(--tooltip-bg); color: var(--tooltip-text); box-shadow: var(--shadow-1);
+	font-size: var(--fs-caption); line-height: 1.35;
+	pointer-events: none;
+	opacity: 0; transform: translateY(2px);
+	transition: opacity var(--dur-fast), transform var(--dur-fast);
+}
+.dk-tooltip[data-placement="right"] { transform: translateX(-3px); }
+.dk-tooltip[data-placement="top"] { transform: translateY(2px); }
+.dk-tooltip.is-shown { opacity: 1; transform: none; }
+
+/* Dialogs are native <dialog> (top layer, inert background, Esc). The backdrop dims the whole window. */
+.dk-dialog {
+	width: min(480px, calc(100vw - 48px)); max-height: calc(100vh - 48px);
+	margin: auto; padding: var(--space-24);
+	border: 1px solid var(--border-strong); border-radius: var(--radius-22);
+	background: var(--popover); color: var(--text); box-shadow: var(--shadow-3);
+	overflow: auto; overscroll-behavior: contain;
+	scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent;
+}
+.dk-dialog--lg { width: min(640px, calc(100vw - 48px)); }
+.dk-dialog--sm { width: min(400px, calc(100vw - 48px)); }
+.dk-dialog[open] { display: flex; flex-direction: column; gap: var(--space-18); animation: dk-pop var(--dur-ui) var(--ease-out); }
+:where(.dk-dialog[open]) > * { flex-shrink: 0; }
+.dk-dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: var(--dialog-scrim); animation: dk-fade var(--dur-scrim) ease; }
+@supports not (scrollbar-color: auto) {
+	.dk-dialog, .dk-menu { scrollbar-width: auto; }
+	.dk-dialog::-webkit-scrollbar, .dk-menu::-webkit-scrollbar { width: 10px; height: 10px; }
+	.dk-dialog::-webkit-scrollbar-thumb, .dk-menu::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--scrollbar) padding-box; }
+	.dk-dialog::-webkit-scrollbar-thumb:hover, .dk-menu::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-hover); }
+	.dk-dialog::-webkit-scrollbar-track, .dk-dialog::-webkit-scrollbar-corner,
+	.dk-menu::-webkit-scrollbar-track, .dk-menu::-webkit-scrollbar-corner { background: transparent; }
+}
+.dk-dialog.is-closing { animation: dk-dialog-out 120ms ease-in forwards; }
+.dk-dialog.is-closing::backdrop { animation: dk-fade 120ms ease-in reverse forwards; }
+@keyframes dk-dialog-out { to { opacity: 0; transform: scale(.97); } }
+
+.dk-dialog__header { display: flex; align-items: flex-start; gap: var(--space-14); }
+.dk-dialog__icon {
+	position: relative; flex: none;
+	display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-14);
+	background: rgba(var(--pri-rgb), .16); color: var(--pri-text);
+}
+.dk-dialog--warn .dk-dialog__icon { background: rgba(var(--warn-rgb), .16); color: var(--warn-text); }
+.dk-dialog--err .dk-dialog__icon, .dk-dialog--danger .dk-dialog__icon { background: rgba(var(--err-rgb), .16); color: var(--err-text); }
+.dk-dialog--ok .dk-dialog__icon { background: rgba(var(--succ-rgb), .16); color: var(--succ-text); }
+.dk-dialog--info .dk-dialog__icon { background: rgba(var(--info-rgb), .16); color: var(--info-text); }
+.dk-dialog__heading { flex: 1; min-width: 0; padding-top: 2px; }
+.dk-dialog__title { font-size: 19px; font-weight: 700; line-height: var(--lh-tight); }
+.dk-dialog__text { margin-top: var(--space-6); font-size: var(--fs-small); color: var(--text-2); line-height: 1.5; }
+.dk-dialog__counter { flex: none; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--chip-count-bg); color: var(--text-2); font-size: var(--fs-micro); }
+.dk-dialog__body { display: flex; flex-direction: column; gap: var(--space-14); min-height: 0; }
+.dk-dialog__body:empty { display: none; }
+.dk-dialog__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-10); }
+/* Windows puts the default button first (left); macOS puts it last (right). The DOM order is the same. */
+[data-platform="windows"] .dk-dialog__actions { flex-direction: row-reverse; justify-content: flex-start; }
+
+.dk-details {
+	display: grid; grid-template-columns: max-content 1fr; gap: var(--space-8) var(--space-18);
+	padding: var(--space-14) var(--space-16);
+	border: 1px solid var(--border); border-radius: var(--radius-14);
+	background: var(--surface); font-size: var(--fs-small);
+}
+.dk-details dt { color: var(--text-3); }
+.dk-details dd { color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+
+/* Toasts fly out of the bell (top right) and fly back into it. */
+.dk-toasts {
+	position: fixed; z-index: var(--z-toast);
+	top: calc(var(--bell-y, 56px) + 34px);
+	/* Right edge lines up with the bell's right edge, so the fly-in starts at the bell's centre. */
+	right: max(var(--space-12), calc(100vw - var(--bell-x, calc(100vw - 54px)) - 22px));
+	display: flex; flex-direction: column; gap: var(--space-10);
+	margin: 0; padding: 0; list-style: none;
+	pointer-events: none;
+}
+/* Undo the browser's popover box. */
+.dk-toasts[popover] {
+	bottom: auto; left: auto; width: auto; height: auto; border: 0; padding: 0;
+	overflow: visible; background: transparent; color: var(--text);
+}
+.dk-toasts[popover]:not(:popover-open):empty { display: none; }
+.dk-toast {
+	position: relative; overflow: hidden;
+	display: flex; gap: var(--space-12);
+	width: 370px; padding: var(--space-14) 40px var(--space-16) var(--space-14);
+	border: 1px solid var(--toast-border); border-radius: var(--radius-16);
+	background: var(--toast-bg); box-shadow: var(--shadow-3), inset 0 1px 0 rgba(255, 255, 255, .06);
+	-webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+	pointer-events: auto;
+	transform-origin: calc(100% - 22px) -34px;
+	animation: dk-toast-in var(--dur-toast-in) var(--ease-toast-in) both;
+}
+.dk-toast:hover { border-color: rgba(var(--info-rgb), .45); }
+.dk-toast::before {
+	content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+	background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .14) 50%, transparent 65%);
+	transform: translateX(-110%);
+	animation: dk-toast-shine .9s .45s ease-out forwards;
+}
+.dk-toast.is-leaving { animation: dk-toast-out var(--dur-toast-out) var(--ease-toast-out) forwards; pointer-events: none; }
+.dk-toast.is-leaving.is-dismissed { transform-origin: 50% 50%; }
+.dk-toast__open { position: absolute; inset: 0; z-index: 0; border: 0; background: transparent; border-radius: inherit; }
+.dk-toast__icon {
+	position: relative; z-index: 1; flex: none;
+	display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--radius-12);
+	background: rgba(var(--info-rgb), .16); color: var(--info-text);
+	pointer-events: none;
+	animation: dk-toast-icon .55s .18s cubic-bezier(.2, .9, .3, 1) both;
+}
+.dk-toast__icon i { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--info); box-shadow: 0 0 0 2px var(--popover); }
+.dk-toast--ok .dk-toast__icon { background: rgba(var(--succ-rgb), .16); color: var(--succ-text); }
+.dk-toast--ok .dk-toast__icon i { background: var(--succ); }
+.dk-toast--warn .dk-toast__icon { background: rgba(var(--warn-rgb), .16); color: var(--warn-text); }
+.dk-toast--warn .dk-toast__icon i { background: var(--warn); }
+.dk-toast--err .dk-toast__icon { background: rgba(var(--err-rgb), .16); color: var(--err-text); }
+.dk-toast--err .dk-toast__icon i { background: var(--err); }
+.dk-toast__body { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; pointer-events: none; animation: dk-toast-kid .45s .26s cubic-bezier(.2, .9, .3, 1) both; }
+.dk-toast__head { display: flex; align-items: baseline; gap: var(--space-8); }
+.dk-toast__head b { font-size: var(--fs-body); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-toast__time { margin-left: auto; flex: none; font-style: normal; font-size: var(--fs-micro); color: var(--text-3); }
+.dk-toast__text { font-size: var(--fs-caption); color: var(--text-2); line-height: 1.45; }
+.dk-toast__actions { display: flex; gap: var(--space-8); margin-top: var(--space-8); pointer-events: auto; }
+.dk-toast__close {
+	position: absolute; top: 10px; right: 10px; z-index: 3;
+	display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+	border: 0; border-radius: var(--radius-7); background: transparent; color: var(--text-3);
+	transition: background var(--dur-fast), color var(--dur-fast);
+}
+.dk-toast__close:hover { background: var(--nav-hover); color: var(--text); }
+.dk-toast__bar {
+	position: absolute; left: 0; bottom: 0; z-index: 1;
+	width: 100%; height: 2px; opacity: .8;
+	background: linear-gradient(90deg, var(--info), var(--pri));
+	transform-origin: left;
+	animation: dk-toast-bar var(--life, 6000ms) linear forwards;
+}
+.dk-toast.is-paused .dk-toast__bar, .dk-toast.is-leaving .dk-toast__bar { animation-play-state: paused; }
+
+@keyframes dk-toast-in { 0% { opacity: 0; transform: scale(.18); filter: blur(10px); } 45% { opacity: 1; filter: blur(0); } 100% { opacity: 1; transform: none; filter: none; } }
+@keyframes dk-toast-out { 0% { opacity: 1; } 22% { transform: scale(1.03) translateY(4px); } 100% { opacity: 0; transform: scale(.15); filter: blur(8px); } }
+@keyframes dk-toast-icon { from { opacity: 0; transform: scale(.4) rotate(-20deg); } to { opacity: 1; transform: none; } }
+@keyframes dk-toast-kid { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes dk-toast-shine { to { transform: translateX(110%); } }
+@keyframes dk-toast-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }

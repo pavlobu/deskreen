@@ -67,5 +67,16 @@
 	"Data goes to: Google Analytics. See their privacy policy.": "Datenempfänger: Google Analytics. Lies deren Datenschutzerklärung.",
 	"Accept": "Akzeptieren",
 	"Disagree": "Ablehnen",
-	"re-initiate-connection": "Verbindung erneut herstellen"
+	"re-initiate-connection": "Verbindung erneut herstellen",
+	"Data goes to: Google Analytics. See": "Daten gehen an: Google Analytics. Siehe",
+	"vw-default-player-desc": "Integrierten Browser-Videoplayer verwenden (empfohlen für iPad, iPhone und ältere Geräte).",
+	"vw-exit-fullscreen": "Beenden",
+	"vw-fullscreen": "Vollbild",
+	"vw-hide-bar": "Leiste ausblenden",
+	"vw-language": "Sprache",
+	"vw-menu": "Menü",
+	"vw-quality": "Videoqualität",
+	"vw-quality-window-note": "Qualitätsanpassung ist bei Freigabe des gesamten Bildschirms verfügbar.",
+	"vw-show-bar": "Steuerung anzeigen",
+	"vw-tap-to-start": "Zum Starten der Wiedergabe tippen"
 }

@@ -15,7 +15,7 @@
 		try {
 			const stored = localStorage.getItem(CONSENT_KEY);
 			return stored === 'accepted' ? 'accepted' : null;
-		} catch {
+		} catch (_e) {
 			return null;
 		}
 	}
@@ -27,7 +27,7 @@
 			return GA_DOMAINS.some(function (domain) {
 				return hostname === domain || hostname.endsWith('.' + domain);
 			});
-		} catch {
+		} catch (_e) {
 			return false;
 		}
 	}
@@ -70,11 +70,11 @@
 					urlObj.searchParams.set('dl', encodeURIComponent('http://localhost'));
 					return urlObj.toString();
 				}
-			} catch {
+			} catch (_e) {
 				// if dl parameter is not a valid URL, leave it as is
 			}
 			return url;
-		} catch {
+		} catch (_e) {
 			return url;
 		}
 	}

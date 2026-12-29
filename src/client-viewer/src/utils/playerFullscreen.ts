@@ -33,6 +33,9 @@ const fullscreenEventNames = [
 	'mozfullscreenchange',
 ];
 
+const VIEWPORT_FS_ATTR = 'data-viewport-fullscreen';
+const viewportFsListeners = new Set<() => void>();
+
 const getPlayerContainer = (): HTMLElement | null => {
 	return document.getElementById(PLAYER_WRAPPER_ID);
 };
@@ -45,6 +48,19 @@ const getPlayerVideo = (): IOSVideoElement | null => {
 	return maybeVideo as IOSVideoElement;
 };
 
+const isViewportFullscreen = (): boolean => {
+	return document.documentElement.getAttribute(VIEWPORT_FS_ATTR) === 'true';
+};
+
+const setViewportFullscreen = (enabled: boolean): void => {
+	if (enabled) {
+		document.documentElement.setAttribute(VIEWPORT_FS_ATTR, 'true');
+	} else {
+		document.documentElement.removeAttribute(VIEWPORT_FS_ATTR);
+	}
+	viewportFsListeners.forEach((fn) => fn());
+};
+
 const requestStandardFullscreen = (element: HTMLElement | null): boolean => {
 	if (!element) return false;
 	const target = element as LegacyFullscreenElement;
@@ -55,8 +71,17 @@ const requestStandardFullscreen = (element: HTMLElement | null): boolean => {
 		target.mozRequestFullScreen ||
 		target.msRequestFullscreen;
 	if (typeof request !== 'function') return false;
-	request.call(target);
-	return true;
+	try {
+		const res = request.call(target);
+		if (res && typeof (res as Promise<void>).catch === 'function') {
+			(res as Promise<void>).catch(() => {
+				setViewportFullscreen(true);
+			});
+		}
+		return true;
+	} catch {
+		return false;
+	}
 };
 
 const exitStandardFullscreen = (): boolean => {
@@ -67,11 +92,16 @@ const exitStandardFullscreen = (): boolean => {
 		doc.mozCancelFullScreen ||
 		doc.msExitFullscreen;
 	if (typeof exit !== 'function') return false;
-	exit.call(doc);
-	return true;
+	try {
+		exit.call(doc);
+		return true;
+	} catch {
+		return false;
+	}
 };
 
 export const isPlayerFullscreen = (): boolean => {
+	if (isViewportFullscreen()) return true;
 	const doc = document as LegacyFullscreenDocument;
 	if (
 		doc.fullscreenElement ||
@@ -91,33 +121,66 @@ export const isPlayerFullscreen = (): boolean => {
 
 export const enterPlayerFullscreen = (): boolean => {
 	const container = getPlayerContainer();
-	if (container && screenfull.isEnabled) {
-		screenfull.request(container);
-		return true;
-	}
-	if (requestStandardFullscreen(container)) return true;
+	const viewport = document.body || document.getElementById('root') || container;
 	const video = getPlayerVideo();
-	if (requestStandardFullscreen(video)) return true;
+
+	// Request fullscreen on document.body (matching Deskreen Pro) so portaled dialogs,
+	// toasts, and floating controls remain visible inside fullscreen on iPad & desktop.
+	if (viewport && screenfull.isEnabled) {
+		try {
+			void screenfull.request(viewport).catch(() => {
+				setViewportFullscreen(true);
+			});
+			return true;
+		} catch {
+			// fallback below
+		}
+	}
+	if (requestStandardFullscreen(viewport)) return true;
+
+	// Only attempt native video fullscreen when a real <video> element exists
+	if (video && requestStandardFullscreen(video)) return true;
+
 	if (video && typeof video.webkitEnterFullscreen === 'function') {
 		if (
-			typeof video.webkitSupportsFullscreen === 'boolean' &&
-			!video.webkitSupportsFullscreen
+			typeof video.webkitSupportsFullscreen !== 'boolean' ||
+			video.webkitSupportsFullscreen
 		) {
-			return false;
+			try {
+				video.webkitEnterFullscreen();
+				return true;
+			} catch {
+				// fallback to viewport fullscreen below
+			}
 		}
-		video.webkitEnterFullscreen();
-		return true;
 	}
-	return false;
+
+	// Universal fallback for browsers without Fullscreen API (e.g., iOS WebViews, older tablets)
+	setViewportFullscreen(true);
+	return true;
 };
 
 export const exitPlayerFullscreen = (): boolean => {
+	if (isViewportFullscreen()) {
+		setViewportFullscreen(false);
+		if (screenfull.isEnabled && screenfull.isFullscreen) {
+			void screenfull.exit();
+		}
+		return true;
+	}
+	const video = getPlayerVideo();
+	if (
+		video?.webkitDisplayingFullscreen &&
+		typeof video.webkitExitFullscreen === 'function'
+	) {
+		video.webkitExitFullscreen();
+		return true;
+	}
 	if (screenfull.isEnabled && screenfull.isFullscreen) {
-		screenfull.exit();
+		void screenfull.exit();
 		return true;
 	}
 	if (exitStandardFullscreen()) return true;
-	const video = getPlayerVideo();
 	if (video && typeof video.webkitExitFullscreen === 'function') {
 		if (
 			typeof video.webkitDisplayingFullscreen === 'boolean' &&
@@ -144,6 +207,8 @@ export const subscribeToPlayerFullscreenChange = (
 	const handleChange = () => listener(isPlayerFullscreen());
 	const handleVideoBegin = () => listener(true);
 	const handleVideoEnd = () => listener(false);
+
+	viewportFsListeners.add(handleChange);
 
 	if (screenfull.isEnabled) {
 		screenfull.on('change', handleChange);
@@ -186,6 +251,7 @@ export const subscribeToPlayerFullscreenChange = (
 	listener(isPlayerFullscreen());
 
 	return () => {
+		viewportFsListeners.delete(handleChange);
 		if (screenfull.isEnabled) {
 			screenfull.off('change', handleChange);
 		}

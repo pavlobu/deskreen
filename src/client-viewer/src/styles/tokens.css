@@ -1,0 +1,111 @@
+/* Colors of the client viewer in both themes: Aurora Glass, the look of the host app. index.html sets data-theme before the first paint. */
+:root {
+	--font:
+		Supreme, Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
+		'PingFang SC', 'Hiragino Sans', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Microsoft YaHei',
+		sans-serif;
+}
+:root {
+	color-scheme: dark;
+	--bg: #0d0e16;
+	--line: rgba(178, 192, 225, 0.14);
+	--text: #f0f2f9;
+	--text-2: #b3b9c6;
+	--text-3: #9097a6;
+	--hover: rgba(158, 180, 217, 0.09);
+	--pri: #6f8ff2;
+	--pri-rgb: 111, 143, 242;
+	--pri-top: #5070ec;
+	--pri-bot: #3b5ad6;
+	--info-text: #9fe1f5;
+	--succ: #3dd68c;
+	--succ-text: #8be8b6;
+	--succ-soft: rgba(61, 214, 140, 0.1);
+	--succ-line: rgba(61, 214, 140, 0.35);
+	--warn-text: #ffd58a;
+	--err: #f0616d;
+	--err-text: #ffb1b8;
+	--ter-bg: rgba(255, 255, 255, 0.07);
+	--ter-line: rgba(255, 255, 255, 0.12);
+	--sheet: #161925;
+	--pop: #1e2130;
+	--focus: #c3d1ff;
+	--track: rgba(255, 255, 255, 0.14);
+	--srow-line: rgba(178, 192, 225, 0.1);
+	--sw-line: rgba(178, 192, 225, 0.28);
+	--sw-bg: rgba(255, 255, 255, 0.08);
+	--knob: #c3c9d5;
+	--knob-sh: none;
+	--glass: rgba(21, 24, 37, 0.84);
+	--glass-2: rgba(255, 255, 255, 0.055);
+	--glass-line: rgba(190, 204, 240, 0.17);
+	--glass-hi: rgba(255, 255, 255, 0.1);
+	--chrome: #191c27;
+	--stage: #07080d;
+	--warn-soft: rgba(255, 196, 92, 0.12);
+	--warn-line: rgba(255, 196, 92, 0.38);
+	--lk-bg: #131725;
+	--lk-line: rgba(190, 204, 240, 0.3);
+	--lk-base: #3a4056;
+	--glass-sh: 0 18px 50px rgba(0, 0, 0, 0.45);
+	--field: rgba(255, 255, 255, 0.05);
+	--scrim: rgba(6, 7, 13, 0.5);
+	--au1: 80, 104, 255;
+	--au2: 56, 205, 240;
+	--au3: 155, 92, 246;
+	--au1-o: 0.42;
+	--au2-o: 0.26;
+	--au3-o: 0.34;
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+	--bg: #f5f5f7;
+	--line: rgba(0, 0, 0, 0.09);
+	--text: #1d1d1f;
+	--text-2: #55555c;
+	--text-3: #6b6b72;
+	--hover: rgba(0, 0, 0, 0.045);
+	--pri: #3d5fe6;
+	--pri-rgb: 61, 95, 230;
+	--pri-top: #5070f0;
+	--pri-bot: #3656dc;
+	--info-text: #136f95;
+	--succ: #1f9d5c;
+	--succ-text: #17784a;
+	--succ-soft: rgba(31, 157, 92, 0.08);
+	--succ-line: rgba(31, 157, 92, 0.32);
+	--warn-text: #8a5a06;
+	--err: #d63a47;
+	--err-text: #b02a36;
+	--ter-bg: rgba(0, 0, 0, 0.045);
+	--ter-line: rgba(0, 0, 0, 0.08);
+	--sheet: #ffffff;
+	--pop: #ffffff;
+	--focus: #3d5fe6;
+	--track: rgba(0, 0, 0, 0.12);
+	--srow-line: rgba(28, 30, 44, 0.08);
+	--sw-line: rgba(28, 30, 44, 0.16);
+	--sw-bg: rgba(28, 30, 44, 0.1);
+	--knob: #ffffff;
+	--knob-sh: 0 1px 3px rgba(0, 0, 0, 0.25);
+	--glass: rgba(255, 255, 255, 0.92);
+	--glass-2: rgba(28, 34, 70, 0.045);
+	--glass-line: rgba(24, 32, 70, 0.12);
+	--glass-hi: #ffffff;
+	--chrome: #eceef3;
+	--stage: #e4e7ef;
+	--warn-soft: rgba(224, 152, 28, 0.13);
+	--warn-line: rgba(170, 112, 14, 0.34);
+	--lk-bg: #ffffff;
+	--lk-line: rgba(40, 52, 110, 0.26);
+	--lk-base: #c6ccdb;
+	--glass-sh: 0 18px 46px rgba(30, 42, 90, 0.18);
+	--field: #ffffff;
+	--scrim: rgba(226, 230, 241, 0.62);
+	--au1: 92, 120, 255;
+	--au2: 56, 205, 240;
+	--au3: 171, 120, 255;
+	--au1-o: 0.26;
+	--au2-o: 0.22;
+	--au3-o: 0.22;
+}

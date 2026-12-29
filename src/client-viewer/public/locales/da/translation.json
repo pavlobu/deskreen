@@ -79,5 +79,16 @@
 	"Enable Analytics": "Aktivér analyse",
 	"Disable Analytics": "Deaktivér analyse",
 	"Click the Disable button below to stop tracking. (We'll respect this choice, but you might miss out on future improvements based on collective feedback.)": "Klik på knappen Deaktivér nedenfor for at stoppe sporing. (Vi respekterer dette valg, men du kan gå glip af fremtidige forbedringer baseret på kollektiv feedback.)",
-	"their privacy policy": "deres privatlivspolitik"
+	"their privacy policy": "deres privatlivspolitik",
+	"Data goes to: Google Analytics. See": "Data sendes til: Google Analytics. Se",
+	"vw-default-player-desc": "Brug browserens indbyggede videoafspiller (anbefales til iPad, iPhone og ældre enheder).",
+	"vw-exit-fullscreen": "Afslut",
+	"vw-fullscreen": "Fuld skærm",
+	"vw-hide-bar": "Skjul bjælke",
+	"vw-language": "Sprog",
+	"vw-menu": "Menu",
+	"vw-quality": "Videokvalitet",
+	"vw-quality-window-note": "Kvalitetsvalg er tilgængeligt ved deling af hele skærmen.",
+	"vw-show-bar": "Vis betjening",
+	"vw-tap-to-start": "Tryk for at starte video"
 }

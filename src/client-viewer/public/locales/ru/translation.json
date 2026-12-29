@@ -79,5 +79,16 @@
 	"Enable Analytics": "Включить аналитику",
 	"Disable Analytics": "Отключить аналитику",
 	"Click the Disable button below to stop tracking. (We'll respect this choice, but you might miss out on future improvements based on collective feedback.)": "Нажмите кнопку Отключить ниже, чтобы остановить отслеживание. (Мы уважаем этот выбор, но вы можете пропустить будущие улучшения, основанные на коллективной обратной связи.)",
-	"their privacy policy": "их политику конфиденциальности"
+	"their privacy policy": "их политику конфиденциальности",
+	"Data goes to: Google Analytics. See": "Данные передаются в Google Analytics. См.",
+	"vw-default-player-desc": "Использовать встроенный плеер браузера (рекомендуется для iPad, iPhone и старых устройств).",
+	"vw-exit-fullscreen": "Выйти",
+	"vw-fullscreen": "Полный экран",
+	"vw-hide-bar": "Скрыть панель",
+	"vw-language": "Язык",
+	"vw-menu": "Меню",
+	"vw-quality": "Качество видео",
+	"vw-quality-window-note": "Выбор качества доступен при показе всего экрана.",
+	"vw-show-bar": "Показать панель",
+	"vw-tap-to-start": "Нажмите, чтобы начать воспроизведение"
 }

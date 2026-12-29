@@ -67,5 +67,16 @@
 	"Data goes to: Google Analytics. See their privacy policy.": "데이터가 전송되는 곳: Google Analytics. 개인정보 보호정책을 확인하세요.",
 	"Accept": "동의",
 	"Disagree": "동의하지 않음",
-	"re-initiate-connection": "연결 재시작"
+	"re-initiate-connection": "연결 재시작",
+	"Data goes to: Google Analytics. See": "데이터 전송 대상: Google Analytics. 참조:",
+	"vw-default-player-desc": "브라우저 기본 비디오 플레이어 사용 (iPad, iPhone 및 구형 기기 권장).",
+	"vw-exit-fullscreen": "종료",
+	"vw-fullscreen": "전체 화면",
+	"vw-hide-bar": "막대 숨기기",
+	"vw-language": "언어",
+	"vw-menu": "메뉴",
+	"vw-quality": "비디오 화질",
+	"vw-quality-window-note": "화질 조정은 전체 화면 공유 시 사용할 수 있습니다.",
+	"vw-show-bar": "컨트롤 표시",
+	"vw-tap-to-start": "탭하여 비디오 재생 시작"
 }

@@ -67,5 +67,16 @@
 	"Data goes to: Google Analytics. See their privacy policy.": "データ送信先：Google Analytics。プライバシーポリシーをご確認ください。",
 	"Accept": "同意する",
 	"Disagree": "同意しない",
-	"re-initiate-connection": "再接続"
+	"re-initiate-connection": "再接続",
+	"Data goes to: Google Analytics. See": "データ送信先: Google Analytics。参照:",
+	"vw-default-player-desc": "ブラウザ標準のビデオプレーヤーを使用（iPad・iPhone・旧端末で推奨）。",
+	"vw-exit-fullscreen": "解除",
+	"vw-fullscreen": "全画面",
+	"vw-hide-bar": "バーを隠す",
+	"vw-language": "言語",
+	"vw-menu": "メニュー",
+	"vw-quality": "画質",
+	"vw-quality-window-note": "画質変更は画面全体を共有しているときに利用できます。",
+	"vw-show-bar": "操作バーを表示",
+	"vw-tap-to-start": "タップして再生を開始"
 }

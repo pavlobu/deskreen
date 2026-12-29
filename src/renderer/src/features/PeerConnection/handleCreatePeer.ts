@@ -1,81 +1,91 @@
-// import SimplePeer from 'simple-peer';
+import WebRTCPeer from '../../../../shared/webrtc/WebRTCPeer';
+import { transformVideoCodecSdp } from '../../../../shared/webrtc/videoCodecAdaptation';
 import createDesktopCapturerStream from './createDesktopCapturerStream';
 import handlePeerOnData from './handlePeerOnData';
-import NullSimplePeer from './NullSimplePeer';
-// import simplePeerHandleSdpTransform from './simplePeerHandleSdpTransform';
 
-export default function handleCreatePeer(
+export default async function handleCreatePeer(
 	peerConnection: PeerConnection,
 ): Promise<void> {
-	return new Promise((resolve, reject) => {
-		// cleanup existing peer before creating new one
-		if (peerConnection.peer !== NullSimplePeer) {
-			try {
-				peerConnection.peer.removeAllListeners();
-				peerConnection.peer.destroy();
-			} catch (error) {
-				console.error('Error cleaning up existing peer:', error);
-			}
-			peerConnection.peer = NullSimplePeer;
+	// Cleanup compatible frame streamer and existing peer before creating a new one
+	peerConnection.compatibleFrameSender.dispose();
+
+	if (peerConnection.peer !== null) {
+		try {
+			peerConnection.peer.removeAllListeners();
+			peerConnection.peer.destroy();
+		} catch (error) {
+			console.error('Error cleaning up existing peer:', error);
 		}
+		peerConnection.peer = null;
+	}
 
-		// cleanup existing stream before creating new one
-		if (peerConnection.localStream) {
-			peerConnection.localStream.getTracks().forEach((track) => {
-				track.stop();
-			});
-			peerConnection.localStream = null;
-		}
+	// Cleanup existing stream before creating a new one
+	if (peerConnection.localStream) {
+		peerConnection.localStream.getTracks().forEach((track) => {
+			track.stop();
+		});
+		peerConnection.localStream = null;
+	}
 
-		// clear old signals and reset call state when recreating peer
-		peerConnection.signalsDataToCallUser = [];
-		peerConnection.isCallStarted = false;
+	// Clear old signals and reset call state when recreating peer
+	peerConnection.signalsDataToCallUser = [];
+	peerConnection.isCallStarted = false;
 
-		createDesktopCapturerStream(
-			peerConnection,
-			peerConnection.desktopCapturerSourceID,
-		)
-			.then(() => {
-				// if (peerConnection.peer === NullSimplePeer) {
-				// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-				// @ts-ignore
-				peerConnection.peer = new SimplePeer({
-					initiator: true,
-					// trickle: false,
-					// wrtc: window.api.wrtc,
-					config: { iceServers: [] },
-					// sdpTransform: simplePeerHandleSdpTransform,
-				});
-				// }
+	await createDesktopCapturerStream(
+		peerConnection,
+		peerConnection.desktopCapturerSourceID,
+	);
 
-				// TODO: basically here we need a client side simple peer, but we get a nodejs side simple peer
-				if (peerConnection.localStream !== null) {
-					peerConnection.peer.addStream(peerConnection.localStream);
-				}
-
-				peerConnection.peer.on('signal', (data: string) => {
-					// fired when simple peer and webrtc done preparation to start call on peerConnection machine
-					peerConnection.signalsDataToCallUser.push(data);
-				});
-
-				peerConnection.peer.on('data', (data) => {
-					handlePeerOnData(peerConnection, data);
-				});
-
-				// ensure cleanup on peer end/error to prevent dangling helper window
-				peerConnection.peer.on('close', () => {
-					peerConnection.selfDestroy();
-				});
-
-				peerConnection.peer.on('error', (e: Error) => {
-					console.error('peerConnection peer error', e);
-					peerConnection.selfDestroy();
-				});
-				resolve(undefined);
-			})
-			.catch((e) => {
-				console.error(e);
-				reject();
-			});
+	const peer = new WebRTCPeer({
+		initiator: true,
+		config: { iceServers: [] },
+		videoCodecMode: peerConnection.videoCodecMode,
+		createCompatFrameChannel: true,
+		sdpTransform: (sdp) =>
+			transformVideoCodecSdp(sdp, peerConnection.videoCodecMode),
 	});
+
+	peerConnection.peer = peer;
+	peerConnection.compatibleFrameSender.attachSocket(peerConnection.socket);
+	peerConnection.compatibleFrameSender.attachChannel(
+		peer.getCompatFrameChannel(),
+	);
+	peerConnection.compatibleFrameSender.setStream(peerConnection.localStream);
+
+	peer.on('signal', (data: string) => {
+		// Fired when WebRTC creates an offer or gathers an ICE candidate.
+		// If callPeer() has already run, send immediately (serialized via sendQueue) so nothing is dropped.
+		if (peerConnection.isCallStarted) {
+			void peerConnection.sendEncryptedMessage({
+				type: 'CALL_USER',
+				payload: {
+					signalData: data,
+				},
+			});
+		} else {
+			peerConnection.signalsDataToCallUser.push(data);
+		}
+	});
+
+	peer.on('data', (data: string) => {
+		void handlePeerOnData(peerConnection, data);
+	});
+
+	// Ensure cleanup on peer close/error to prevent dangling helper windows
+	peer.on('close', () => {
+		if (peerConnection.peer === peer) {
+			peerConnection.selfDestroy();
+		}
+	});
+
+	peer.on('error', (error: Error) => {
+		console.error('peerConnection peer error', error);
+		if (peerConnection.peer === peer) {
+			peerConnection.selfDestroy();
+		}
+	});
+
+	if (peerConnection.localStream !== null) {
+		peer.addStream(peerConnection.localStream);
+	}
 }

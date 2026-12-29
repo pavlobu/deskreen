@@ -210,15 +210,15 @@ export default class DeskreenApp {
 
 		this.mainWindow = new BrowserWindow({
 			show: false,
-			width: 940,
-			height: 640,
-			minHeight: 460,
-			minWidth: 640,
+			width: 1200,
+			height: 780,
+			minHeight: 620,
+			minWidth: 900,
+			backgroundColor: '#0D0E16',
 			titleBarStyle: 'hiddenInset',
 			frame: process.platform === 'darwin' ? false : true,
 			useContentSize: true,
 			title: 'Deskreen CE',
-			// useContentSize: true,
 			autoHideMenuBar: true,
 			...(process.platform === 'linux' ? { icon } : {}),
 			webPreferences: {

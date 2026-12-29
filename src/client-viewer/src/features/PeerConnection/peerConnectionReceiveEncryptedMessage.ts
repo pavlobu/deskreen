@@ -1,7 +1,8 @@
 import { ErrorMessage } from '../../components/ErrorDialog/ErrorMessageEnum';
 import { process as processMessage } from '../../utils/message';
-import NullUser from './NullUser';
 import PeerConnectionUserIsNotDefinedError from './errors/PeerConnectionUserIsNotDefinedError';
+import NullUser from './NullUser';
+import { ScreenSharingSource } from './ScreenSharingSourceEnum';
 import setAndShowErrorDialogMessage from './setAndShowErrorDialogMessage';
 
 export default async (
@@ -12,9 +13,13 @@ export default async (
 		throw new PeerConnectionUserIsNotDefinedError();
 	}
 	const message = await processMessage(payload);
-	// const message = payload as any;
 	if (message.type === 'CALL_USER') {
-		peerConnection.peer?.signal(message.payload.signalData);
+		if (peerConnection.peer) {
+			peerConnection.peer.signal(message.payload.signalData);
+		} else {
+			// Browser lacks RTCPeerConnection — stream directly via Socket.IO compatible images
+			peerConnection.requestCompatibleImageFallback();
+		}
 	}
 	if (message.type === 'DENY_TO_CONNECT') {
 		setAndShowErrorDialogMessage(peerConnection, ErrorMessage.DENY_TO_CONNECT);
@@ -27,5 +32,19 @@ export default async (
 	}
 	if (message.type === 'APP_LANGUAGE') {
 		peerConnection.UIHandler.setAppLanguageCallback(message.payload.value);
+	}
+	if (
+		(message as { type?: string }).type === 'SCREEN_SHARING_SOURCE_TYPE'
+	) {
+		const value = (
+			message as { payload?: { value?: string } }
+		).payload?.value;
+		if (
+			value === ScreenSharingSource.SCREEN ||
+			value === ScreenSharingSource.WINDOW
+		) {
+			peerConnection.screenSharingSourceType = value;
+			peerConnection.UIHandler.setScreenSharingSourceTypeCallback(value);
+		}
 	}
 };

@@ -1,0 +1,755 @@
+/* a laptop window is wide but not tall: keep the video settings on one page */
+@media (min-width: 1100px) and (max-height: 770px) {
+	.vw-panel:not(.is-menu) header {
+		padding: 13px 10px 9px 22px;
+	}
+	.vw-panel-b {
+		gap: 9px;
+		padding-bottom: 12px;
+	}
+	.vw-tiles button {
+		height: 64px !important;
+		gap: 7px !important;
+	}
+	.vw-row > button {
+		min-height: 41px;
+		padding-top: 3px;
+		padding-bottom: 3px;
+	}
+	.vw-seg:not(.sm) button {
+		height: 40px !important;
+	}
+}
+/* a narrow page: phone held upright, or a small window */
+@media (max-width: 620px) {
+	.vw-hd {
+		padding: 12px 14px;
+	}
+	.vw-hd-b {
+		gap: 10px;
+		font-size: 16px;
+	}
+	.vw-hd-b > span {
+		display: none;
+	}
+	.vw-hd-r .vw-hb:not(.ic) span,
+	.vw-hd-r .vw-hb:not(.ic) svg:last-child {
+		display: none;
+	}
+	.vw-hd-r .vw-hb {
+		width: 44px;
+		padding: 0;
+	}
+	.vw-hd .vw-langs {
+		right: 12px;
+		left: 12px;
+		top: 62px;
+		width: auto;
+	}
+	.vw-main,
+	.vw-main.has-card {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 4px 16px 24px;
+		gap: 22px;
+	}
+	.vw-say,
+	.has-card .vw-say {
+		align-items: center;
+		text-align: center;
+		gap: 22px;
+	}
+	.vw-t1 h1 {
+		font-size: 28px;
+	}
+	.vw-t1 p {
+		margin-top: 8px;
+		font-size: 16px;
+	}
+	.vw-tips {
+		padding: 16px;
+	}
+	.vw-lk {
+		gap: 12px;
+	}
+	.vw-lk-host {
+		width: 124px;
+	}
+	.vw-lk-host .vw-lk-scr {
+		height: 80px;
+	}
+	.vw-lk-c svg {
+		width: 28px;
+		height: 28px;
+	}
+	.vw-lk-base {
+		height: 6px;
+		margin: 0 -8px;
+	}
+	.vw-lk-me {
+		height: 86px;
+	}
+	.vw-lk-me.is-phone .vw-lk-scr {
+		width: 46px;
+		height: 86px;
+		border-radius: 11px;
+	}
+	.vw-lk-line {
+		width: 76px;
+	}
+	.vw-lk-dlg {
+		width: 96px;
+		padding: 8px 9px;
+		gap: 5px;
+	}
+	.vw-lk-picks {
+		top: 7px;
+		right: 8px;
+		bottom: 7px;
+		left: 8px;
+		gap: 6px;
+	}
+	.vw-lk-n {
+		gap: 9px;
+	}
+	.vw-say .vw-acts {
+		align-self: stretch;
+	}
+	.vw-say .vw-acts .vw-btn {
+		flex: 1;
+	}
+	.vw-say .vw-acts a.vw-btn {
+		flex-basis: 100%;
+	}
+	.vw-card {
+		padding: 16px;
+	}
+	.vw-card-h b {
+		font-size: 17px;
+	}
+	.vw-card-h p {
+		font-size: 14px;
+		margin-top: 2px;
+	}
+	.vw-key {
+		margin: 12px 0 2px;
+		gap: 8px;
+	}
+	.vw-key .is-ip {
+		flex-direction: row;
+		padding: 12px 14px;
+	}
+	.vw-key .is-ip b {
+		font-size: 23px;
+	}
+	.vw-key > div {
+		padding: 10px 14px;
+	}
+	.vw-key b {
+		font-size: 18px;
+	}
+	.vw-card .vw-dl2 > div {
+		min-height: 36px;
+	}
+	.vw-card .vw-dl2 .vw-link {
+		min-height: 36px;
+	}
+	.vw-bar {
+		top: auto;
+		bottom: 10px;
+		left: 10px;
+		right: 10px;
+		transform: none;
+		max-width: none;
+		justify-content: space-between;
+		animation-name: vw-up;
+	}
+	.vw-bar-br,
+	.vw-bar-s,
+	.vw-bar .hide {
+		display: none !important;
+	}
+	.vw-t {
+		flex: 1;
+		min-width: 0;
+		padding: 0 2px;
+	}
+	/* the switch is a row of its own above the buttons, half of it for each thumb. What stands above the bar moves up with it. */
+	[data-player-bar='tall'] {
+		--bar-more: 58px;
+	}
+	.vw-bar.has-view {
+		flex-wrap: wrap;
+		row-gap: 6px;
+	}
+	.vw-bar.has-view .vw-view {
+		flex: 1 0 100%;
+		height: 52px;
+	}
+	.vw-bar .vw-view button {
+		flex: 1 1 0;
+		max-width: none;
+		flex-direction: row;
+		gap: 7px;
+		padding: 0 6px;
+		font-size: 14px;
+	}
+	/* the longest word of the bar, and the one that matters while it shows. */
+	.vw-bar .vw-t.is-warn {
+		flex: 0 1 auto;
+		max-width: 38%;
+		padding: 0 10px;
+	}
+	.vw-note,
+	.has-bar .vw-note {
+		top: 14px;
+		width: calc(100% - 20px);
+		max-width: none;
+	}
+	.vw-note.is-mid {
+		top: 50%;
+		width: max-content;
+	}
+	.vw-note > span {
+		flex: 1;
+	}
+	.vw-note.has-btn small {
+		display: none;
+	}
+	.vw-note.has-btn .vw-btn {
+		flex: 0 1 auto;
+		height: auto;
+		min-height: 38px;
+		max-width: 46%;
+		padding: 6px 12px;
+		white-space: normal;
+		line-height: 1.15;
+	}
+	.vw-note.has-btn b {
+		font-size: 15px;
+	}
+	.vw-note.has-btn .vw-btn.ghost {
+		max-width: 126px;
+	}
+	.vw-tab {
+		top: auto !important;
+		bottom: 0;
+		border-top: 1px solid var(--glass-line) !important;
+		border-bottom: 0 !important;
+		border-radius: 16px 16px 0 0 !important;
+	}
+	.vw-tab svg {
+		transform: rotate(180deg);
+	}
+	/* the bar and the button that brings it back stand below the tools. */
+	.remote-control .remote-dock[data-edge='bottom'] .remote-dock-body {
+		margin-bottom: calc(84px + var(--bar-more, 0px));
+	}
+	[data-edge='bottom'] .vw-dock-tab {
+		bottom: 34px;
+	}
+	[data-edge='top'] .vw-dock-tab {
+		top: 0;
+	}
+	.vw-rx {
+		top: auto;
+		bottom: calc(92px + var(--bar-more, 0px));
+		gap: 0;
+	}
+	.vw-rx button {
+		width: 54px;
+		height: 54px;
+	}
+	.vw-rx.at-corner {
+		left: 10px;
+		bottom: 80px;
+	}
+	.vw-shade {
+		background: var(--scrim) !important;
+	}
+	.vw-panel,
+	.vw-panel.is-menu {
+		left: 0;
+		right: 0;
+		top: auto;
+		bottom: 0;
+		width: auto;
+		max-height: 88%;
+		border-radius: 26px 26px 0 0;
+		border-width: 1px 0 0;
+		animation-name: vw-up;
+		background: var(--sheet);
+	}
+	.vw-panel::before {
+		content: '';
+		flex: none;
+		align-self: center;
+		width: 40px;
+		height: 5px;
+		margin-top: 8px;
+		border-radius: 3px;
+		background: var(--track);
+	}
+	.vw-panel header {
+		padding-top: 8px;
+	}
+	.vw-ov {
+		place-items: end center;
+		padding: 0;
+	}
+	.vw-dlg,
+	.vw-dlg.is-wide,
+	.vw-dlg.is-consent {
+		width: 100%;
+		max-height: 96%;
+		padding: 20px 18px;
+		border-radius: 26px 26px 0 0;
+		border-width: 1px 0 0;
+		gap: 14px;
+	}
+	.vw-dlg h2 {
+		font-size: 22px;
+	}
+	.vw-data > div {
+		padding: 14px 12px;
+	}
+	.vw-langs {
+		width: 320px;
+	}
+	.vw-gs,
+	.vw-gs.is-touch {
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+	.vw-g {
+		padding: 8px 8px 12px;
+	}
+	.vw-g svg {
+		height: 70px;
+	}
+	.is-wide .vw-dlg-top {
+		flex-wrap: wrap;
+	}
+	.is-wide .vw-dlg-top .vw-seg {
+		order: 3;
+		width: 100%;
+	}
+	.vw-seg.sm button {
+		flex: 1;
+	}
+	.vw-fits {
+		padding: 16px 10px 12px;
+		gap: 8px;
+	}
+	.vw-fits > div > span {
+		width: 136px;
+	}
+	.vw-tip {
+		right: 104px;
+		left: 12px;
+		width: auto;
+	}
+	.vw-tip.is-over-keys {
+		right: 12px;
+	}
+	.vw-tip[data-edge='left'] {
+		right: 12px;
+		left: 104px;
+	}
+	.vw-tip[data-edge='top'],
+	.vw-tip[data-edge='bottom'] {
+		right: 12px;
+		left: 12px;
+		max-width: none;
+		transform: none;
+	}
+	.vw-tip[data-edge='bottom'] {
+		bottom: calc(172px + var(--bar-more, 0px));
+	}
+	.vw-toast {
+		bottom: 22px;
+	}
+	[data-player-bar] .vw-toast {
+		bottom: calc(96px + var(--bar-more, 0px));
+	}
+	[data-dock-bottom] .vw-toast {
+		bottom: calc(150px + var(--bar-more, 0px));
+	}
+	/* the menu has the same button, and a phone needs the room. */
+	.vw-bar .is-link {
+		display: none;
+	}
+	.vw-fit {
+		bottom: calc(94px + var(--bar-more, 0px)) !important;
+		right: 12px !important;
+	}
+	.vw-lost {
+		padding: 22px 18px;
+	}
+	.vw-keep,
+	.vw-keep.at-left {
+		left: 10px;
+		right: 10px;
+		bottom: 10px;
+		width: auto;
+		padding: 16px 14px;
+		gap: 12px;
+	}
+	.vw-keep.has-bar {
+		bottom: calc(92px + var(--bar-more, 0px));
+	}
+	.vw-keep .vw-links {
+		gap: 8px;
+	}
+	.vw-join .vw-f .vw-btn {
+		min-width: 92px;
+	}
+}
+/* the smallest phones: the button of a note goes under its words. */
+@media (max-width: 370px) {
+	.vw-note.has-btn {
+		flex-wrap: wrap;
+		row-gap: 4px;
+		padding-bottom: 12px;
+	}
+	.vw-note.has-btn .vw-btn,
+	.vw-note.has-btn .vw-btn.ghost {
+		order: 1;
+		flex: 1 0 calc(100% - 8px);
+		max-width: none;
+	}
+	.vw-bar .vw-view svg {
+		display: none;
+	}
+}
+/* between a phone and a laptop the bar has room for the buttons only. */
+@media (min-width: 621px) and (max-width: 900px) {
+	.vw-bar-br span,
+	.vw-bar-br + .vw-bar-s {
+		display: none;
+	}
+	.vw-bar-br {
+		padding: 0 6px;
+	}
+	.vw-t {
+		min-width: 66px;
+		padding: 0 6px;
+	}
+	/* the menu has the same button, and the switch needs the room. */
+	.vw-bar.has-view .is-link {
+		display: none;
+	}
+}
+/* the narrowest of these bars leaves out its sign for the switch. */
+@media (min-width: 621px) and (max-width: 740px) {
+	.vw-bar.has-view .vw-bar-br {
+		display: none;
+	}
+	.vw-bar .vw-view button {
+		min-width: 80px;
+		max-width: 112px;
+		padding: 0 6px;
+		font-size: 12px;
+	}
+}
+/* a tablet held upright: the card goes under the words */
+@media (min-width: 621px) and (max-width: 960px) and (min-height: 461px) {
+	.vw-main.has-card {
+		grid-template-columns: minmax(0, 480px);
+		gap: 44px;
+	}
+	.has-card .vw-say {
+		align-items: center;
+		text-align: center;
+	}
+}
+/* a phone on its side */
+@media (max-height: 460px) {
+	.vw-say.has-tips .vw-lk {
+		display: none;
+	}
+	.vw-dlg.is-consent {
+		width: min(700px, 100%);
+	}
+	.is-consent .vw-ic {
+		display: none;
+	}
+	.is-consent .vw-why {
+		scroll-margin-bottom: 76px;
+	}
+	.is-consent .vw-dlg-top {
+		position: absolute;
+		right: 20px;
+		top: 14px;
+	}
+	.is-consent h2 {
+		padding-right: 150px;
+		line-height: 40px;
+	}
+	.is-consent .vw-answer {
+		position: sticky;
+		bottom: -18px;
+		z-index: 2;
+		margin: 0 -20px;
+		padding: 10px 20px 14px;
+		background: var(--sheet);
+		border-top: 1px solid var(--srow-line);
+	}
+	.is-consent .vw-answer .vw-btn {
+		height: 46px;
+	}
+	.is-consent .vw-data > div {
+		padding: 12px 14px;
+	}
+	.is-consent .vw-data ul {
+		gap: 3px;
+		margin-top: 6px;
+	}
+	.vw-hd {
+		padding: 10px 24px;
+	}
+	.vw-main,
+	.vw-main.has-card {
+		padding: 0 40px 18px;
+		gap: 36px;
+	}
+	.vw-main.has-card {
+		grid-template-columns: minmax(0, 1fr) 340px;
+	}
+	.vw-say,
+	.has-card .vw-say {
+		gap: 16px;
+	}
+	.vw-t1 h1 {
+		font-size: 26px;
+	}
+	.vw-t1 p {
+		margin-top: 6px;
+		font-size: 15px;
+	}
+	.vw-tips {
+		padding: 12px 16px;
+		gap: 6px;
+	}
+	.vw-offer .vw-ic {
+		display: none;
+	}
+	.vw-tips li {
+		font-size: 15px;
+	}
+	.vw-lk {
+		gap: 12px;
+	}
+	.vw-lk-host {
+		width: 112px;
+	}
+	.vw-lk-host .vw-lk-scr {
+		height: 70px;
+	}
+	.vw-lk-c svg {
+		width: 26px;
+		height: 26px;
+	}
+	.vw-lk-base {
+		height: 5px;
+		margin: 0 -7px;
+	}
+	.vw-lk-me {
+		height: 75px;
+	}
+	.vw-lk-me.is-phone .vw-lk-scr {
+		width: 40px;
+		height: 75px;
+		border-radius: 10px;
+	}
+	.vw-lk-n {
+		gap: 7px;
+	}
+	.vw-lk-dlg {
+		width: 88px;
+		padding: 7px 8px;
+		gap: 4px;
+	}
+	.vw-lk-picks {
+		top: 6px;
+		right: 8px;
+		bottom: 6px;
+		left: 8px;
+		gap: 5px;
+	}
+	.vw-card {
+		padding: 14px 16px;
+	}
+	.vw-card-h p {
+		display: none;
+	}
+	.vw-key {
+		margin: 10px 0 0;
+		gap: 6px;
+	}
+	.vw-key .is-ip {
+		flex-direction: row;
+		padding: 10px 14px;
+	}
+	.vw-key .is-ip b {
+		font-size: 21px;
+	}
+	.vw-key > div {
+		padding: 9px 14px;
+	}
+	.vw-key b {
+		font-size: 17px;
+	}
+	.vw-card .vw-dl2 > div {
+		min-height: 33px;
+	}
+	.vw-card .vw-dl2 .vw-link {
+		min-height: 33px;
+	}
+	.vw-bar {
+		top: 8px;
+		padding: 5px;
+		border-radius: 18px;
+	}
+	.vw-t {
+		height: 48px;
+		min-width: 66px;
+		gap: 5px;
+	}
+	.vw-t.ic {
+		min-width: 44px;
+	}
+	.vw-bar-br {
+		height: 48px;
+	}
+	.vw-view {
+		height: 48px;
+		padding: 3px;
+	}
+	.has-bar .vw-note:not(.is-mid) {
+		top: 78px;
+	}
+	.vw-note {
+		min-height: 50px;
+	}
+	/* the line about control stands above it. */
+	.vw-tip:not(.is-over-keys) {
+		top: auto;
+		bottom: 14px;
+		transform: none;
+	}
+	.vw-tip[data-edge='top'],
+	.vw-tip[data-edge='bottom'] {
+		bottom: 80px;
+		transform: translateX(-50%);
+	}
+	.vw-panel {
+		top: 76px;
+		max-height: calc(100% - 84px);
+	}
+	.vw-rx {
+		top: 76px;
+	}
+	.vw-rx.at-corner {
+		top: auto;
+	}
+	.vw-dlg {
+		padding: 18px 20px;
+		gap: 12px;
+	}
+	.vw-ov {
+		padding: 10px;
+	}
+	.vw-dlg.is-wide {
+		width: min(780px, 100%);
+	}
+	.vw-g {
+		padding: 6px 8px 10px;
+	}
+	.vw-g svg {
+		height: 52px;
+	}
+	.vw-g b {
+		margin-top: 2px;
+		font-size: 15px;
+	}
+	.vw-g span {
+		margin-top: 0;
+	}
+	.vw-dock button {
+		height: 50px;
+	}
+	.vw-dock .vw-dock-h {
+		height: 26px;
+	}
+	.vw-big > span {
+		width: 72px;
+		height: 72px;
+		margin-bottom: 6px;
+	}
+	.vw-keep,
+	.vw-keep.at-left {
+		right: 10px;
+		bottom: 10px;
+		width: 360px;
+		max-height: calc(100% - 20px);
+		padding: 14px;
+		gap: 10px;
+	}
+	.vw-keep.has-bar {
+		max-height: calc(100% - 84px);
+	}
+	.vw-keep .vw-ic {
+		display: none;
+	}
+	.vw-keep header p {
+		display: none;
+	}
+	.vw-links {
+		gap: 7px;
+	}
+	.vw-bm {
+		min-height: 42px;
+		padding: 6px 14px;
+		font-size: 15px;
+	}
+	.vw-ln {
+		padding: 6px 6px 6px 14px;
+	}
+	.vw-ln .vw-btn {
+		height: 40px;
+	}
+	.vw-card.is-save .vw-links {
+		margin-top: 10px;
+	}
+	.vw-join .vw-f input,
+	.vw-join .vw-f .vw-btn {
+		height: 48px;
+	}
+	.vw-as {
+		height: 42px;
+	}
+	.vw-lost {
+		padding: 18px 22px;
+		gap: 8px;
+	}
+	/* the card may carry a second row of buttons, and has to stay below the bar. */
+	.vw-lost .vw-ic {
+		display: none;
+	}
+}
+/* people who switched animations off see every state at once. A ring still turns slowly, so waiting looks like waiting. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01s !important;
+		animation-delay: 0s !important;
+		animation-iteration-count: 1 !important;
+		transition: none !important;
+	}
+	.vw-spin,
+	.vw-load-l i {
+		animation-duration: 2.4s !important;
+		animation-iteration-count: infinite !important;
+	}
+}

@@ -7,7 +7,8 @@
 		"src/rendererHelper/**/*",
 		"src/rendererHelper/**/*.tsx",
 		"src/preload/*.d.ts",
-		"src/common/**/*"
+		"src/common/**/*",
+		"src/shared/**/*"
 	],
 	"compilerOptions": {
 		"composite": true,

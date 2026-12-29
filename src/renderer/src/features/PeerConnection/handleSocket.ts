@@ -35,6 +35,13 @@ export default function handleSocket(peerConnection: PeerConnection): void {
 		},
 	);
 
+	peerConnection.socket.on(
+		'COMPAT_FRAME_ACK',
+		(payload?: { frameId?: number }) => {
+			peerConnection.compatibleFrameSender.ackSocketFrame(payload?.frameId);
+		},
+	);
+
 	peerConnection.socket.on('USER_DISCONNECT', () => {
 		peerConnection.toggleLockRoom(false);
 	});

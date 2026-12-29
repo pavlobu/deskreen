@@ -55,10 +55,20 @@ const replaceHtmlEnvPlugin = (): Plugin => {
 
 // https://vite.dev/config/
 export default defineConfig({
+	build: {
+		cssTarget: ['safari12', 'chrome80'],
+	},
 	plugins: [
 		react(),
 		legacy({
-			targets: ['defaults', 'not IE 11'], // Or your specific browser targets
+			targets: [
+				'safari >= 12',
+				'ios_saf >= 12',
+				'chrome >= 68',
+				'firefox >= 68',
+				'and_chr >= 68',
+			],
+			modernPolyfills: true,
 		}),
 		nodePolyfills(),
 		replaceHtmlEnvPlugin(),

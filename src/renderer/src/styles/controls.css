@@ -1,0 +1,161 @@
+/* Choice controls: switch, settings row, segmented, checkbox, slider, swatches, radio cards,
+   number stepper, steps. */
+.dk-switch {
+	position: relative; flex: none;
+	width: 46px; height: 27px; padding: 0;
+	border: 1px solid var(--border-strong); border-radius: 14px;
+	background: var(--switch-off);
+	transition: background var(--dur-ui), border-color var(--dur-ui), box-shadow var(--dur-ui);
+}
+.dk-switch__knob {
+	position: absolute; top: 3px; left: 3px;
+	width: 19px; height: 19px; border-radius: 50%;
+	background: var(--knob-off); box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+	transition: transform var(--dur-ui) var(--ease-spring), background var(--dur-ui);
+}
+.dk-switch[aria-checked="true"] { background: var(--pri); border-color: var(--pri-hi); box-shadow: 0 0 12px rgba(var(--pri-rgb), .35); }
+.dk-switch[aria-checked="true"] .dk-switch__knob { transform: translateX(19px); background: var(--knob-on); }
+.dk-switch--sm { width: 38px; height: 22px; }
+.dk-switch--sm .dk-switch__knob { top: 2px; left: 2px; width: 16px; height: 16px; }
+.dk-switch--sm[aria-checked="true"] .dk-switch__knob { transform: translateX(16px); }
+:dir(rtl) .dk-switch[aria-checked="true"] .dk-switch__knob { transform: translateX(-19px); }
+.dk-switch:is(:disabled, [aria-disabled="true"]) { opacity: .45; box-shadow: none; }
+.dk-switch.is-pending .dk-switch__knob { box-shadow: 0 0 0 3px rgba(var(--pri-rgb), .25); }
+
+/* Settings row: title and description left, control right; the whole title toggles a switch. */
+.dk-row-setting {
+	display: flex; align-items: center; justify-content: space-between; gap: var(--space-16);
+	padding: var(--space-14) 0;
+	border-bottom: 1px solid var(--divider);
+}
+.dk-row-setting:last-child { border-bottom: 0; }
+.dk-row-setting__text { min-width: 0; flex: 1; }
+.dk-row-setting__title { font-size: var(--fs-body); font-weight: 700; color: var(--text); }
+.dk-row-setting__desc { margin-top: 3px; font-size: var(--fs-caption); color: var(--text-3); line-height: 1.45; max-width: 62ch; }
+.dk-row-setting:has(.dk-switch) .dk-row-setting__title { cursor: pointer; }
+
+/* Segmented control (radiogroup). */
+.dk-segmented {
+	display: inline-flex; gap: var(--space-4); padding: 3px;
+	border-radius: var(--radius-10); background: var(--seg-bg);
+}
+.dk-segmented__option {
+	display: inline-flex; align-items: center; justify-content: center; gap: var(--space-6);
+	min-height: 34px; padding: 6px 14px;
+	border: 0; border-radius: var(--radius-7);
+	background: transparent; color: var(--text-2);
+	font-size: var(--fs-small); line-height: 1.2; white-space: nowrap;
+	transition: background var(--dur-base), color var(--dur-base), box-shadow var(--dur-base);
+}
+.dk-segmented__option:hover { color: var(--text); }
+.dk-segmented__option[aria-checked="true"] { background: var(--seg-on); color: var(--seg-on-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+.dk-segmented__option:focus-visible { outline-offset: 0; }
+.dk-segmented--sm .dk-segmented__option { min-height: 30px; padding: 5px 12px; font-size: var(--fs-caption); line-height: 1.2; }
+.dk-segmented:is([aria-disabled="true"]) { opacity: .5; pointer-events: none; }
+
+/* Checkbox: native input kept for forms and keyboard, drawn box on top. */
+.dk-checkbox { display: inline-flex; align-items: center; gap: var(--space-10); cursor: pointer; font-size: var(--fs-small); color: var(--text-1); }
+.dk-checkbox__input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dk-checkbox__box {
+	display: grid; place-items: center; flex: none;
+	width: 20px; height: 20px; border-radius: 6px;
+	border: 1.5px solid var(--border-strong); background: var(--input-bg); color: transparent;
+	transition: background var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+}
+.dk-checkbox__input:checked + .dk-checkbox__box { background: var(--pri); border-color: var(--pri-hi); color: var(--knob-on); }
+.dk-checkbox__input:checked + .dk-checkbox__box .dk-icon { animation: dk-check-pop var(--dur-check) var(--ease-check); }
+.dk-checkbox__input:focus-visible + .dk-checkbox__box { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@keyframes dk-check-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Slider: native range, themed. --fill is the filled share, set from JS through the CSSOM. */
+.dk-slider { display: flex; align-items: center; gap: var(--space-12); }
+.dk-slider__input {
+	flex: 1; height: 22px; margin: 0; background: transparent;
+	-webkit-appearance: none; appearance: none;
+}
+.dk-slider__input::-webkit-slider-runnable-track {
+	height: 6px; border-radius: 3px;
+	background: linear-gradient(90deg, var(--pri) var(--fill, 50%), var(--switch-off) var(--fill, 50%));
+}
+.dk-slider__input::-webkit-slider-thumb {
+	-webkit-appearance: none; appearance: none;
+	width: 20px; height: 20px; margin-top: -7px; border-radius: 50%;
+	background: var(--knob-on); border: 1px solid var(--border-strong);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+	transition: transform var(--dur-fast);
+}
+.dk-slider__input:active::-webkit-slider-thumb { transform: scale(1.1); }
+.dk-slider__input:focus-visible { outline: none; }
+.dk-slider__input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.dk-slider__input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--switch-off); }
+.dk-slider__input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--pri); }
+.dk-slider__input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--knob-on); border: 1px solid var(--border-strong); }
+.dk-slider__value { min-width: 44px; text-align: right; font-size: var(--fs-caption); color: var(--text-2); }
+
+/* Colour swatches (cursor highlight colour). */
+.dk-swatches { display: flex; flex-wrap: wrap; gap: var(--space-10); }
+.dk-swatch { position: relative; display: block; cursor: pointer; }
+.dk-swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.dk-swatch__chip {
+	display: grid; place-items: center;
+	width: 30px; height: 30px; border-radius: 50%;
+	background: var(--swatch); color: transparent;
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18);
+	transition: transform var(--dur-fast), box-shadow var(--dur-fast);
+}
+.dk-swatch:hover .dk-swatch__chip { transform: scale(1.08); }
+.dk-swatch input:checked + .dk-swatch__chip { color: var(--knob-on); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--swatch); }
+.dk-swatch input:checked + .dk-swatch__chip .dk-icon { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+.dk-swatch input:focus-visible + .dk-swatch__chip { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.dk-swatch--custom .dk-swatch__chip { background: conic-gradient(from 0deg, #FF5A5F, #FFC94D, #4DE38A, #4CC3E8, #6F8FF2, #C46BF2, #FF5A5F); color: var(--knob-on); } /* dk-lint-allow-colour: the colour wheel is a picture, not a theme colour */
+
+/* Radio cards (theme, mode choice in the welcome dialog). */
+.dk-radio-cards { display: grid; grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr)); gap: var(--space-12); }
+.dk-radio-card {
+	position: relative; display: flex; flex-direction: column; gap: var(--space-10);
+	padding: var(--space-12); border-radius: var(--radius-16);
+	border: 1px solid var(--border); background: var(--surface-solid);
+	cursor: pointer;
+	transition: border-color var(--dur-base), box-shadow var(--dur-base), background var(--dur-base);
+}
+.dk-radio-card:hover { border-color: var(--border-strong); }
+.dk-radio-card__input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dk-radio-card__picture { display: block; border-radius: var(--radius-10); overflow: hidden; }
+.dk-radio-card__text { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--space-4); }
+.dk-radio-card__title { font-weight: 700; font-size: var(--fs-small); }
+.dk-radio-card__text small { font-size: var(--fs-micro); color: var(--text-3); }
+.dk-radio-card__check {
+	position: absolute; top: var(--space-10); right: var(--space-10);
+	display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+	background: var(--pri); color: var(--knob-on);
+	opacity: 0; transform: scale(.6);
+	transition: opacity var(--dur-ui), transform var(--dur-check) var(--ease-check);
+}
+.dk-radio-card:has(:checked) { border-color: rgba(var(--info-rgb), .7); background: rgba(var(--pri-rgb), .08); box-shadow: 0 0 0 4px rgba(var(--pri-rgb), .16); }
+.dk-radio-card:has(:checked) .dk-radio-card__check { opacity: 1; transform: none; }
+.dk-radio-card:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Number stepper (virtual display count). */
+.dk-number { display: inline-flex; align-items: center; gap: var(--space-8); }
+.dk-number__value { min-width: 36px; text-align: center; font-size: var(--fs-strong); font-weight: 700; }
+.dk-number .dk-button[aria-disabled="true"] { opacity: .45; }
+
+/* Steps (Trusted Devices: Scan, Approve, Connected). current -1 = everything neutral. */
+.dk-steps { display: flex; align-items: center; gap: var(--space-12); }
+.dk-steps__step { display: flex; align-items: center; gap: var(--space-8); font-size: var(--fs-body); color: var(--text-3); white-space: nowrap; }
+.dk-steps__num {
+	position: relative; display: grid; place-items: center;
+	width: 28px; height: 28px; border-radius: 50%;
+	border: 1px solid var(--border-strong); color: var(--text-2);
+	font-size: var(--fs-caption);
+	transition: background var(--dur-ui), border-color var(--dur-ui), color var(--dur-ui), box-shadow var(--dur-ui);
+}
+.dk-steps__done { display: none; }
+.dk-steps__step.is-current { color: var(--text); font-weight: 700; }
+.dk-steps__step.is-current .dk-steps__num { background: var(--pri); border-color: var(--pri-hi); color: var(--text-on-accent); box-shadow: 0 0 0 4px rgba(var(--pri-rgb), .18); }
+.dk-steps__step.is-done { color: var(--text-2); }
+.dk-steps__step.is-done .dk-steps__num { background: rgba(var(--succ-rgb), .14); border-color: rgba(var(--succ-rgb), .5); color: var(--succ-text); }
+.dk-steps__step.is-done .dk-steps__digit { display: none; }
+.dk-steps__step.is-done .dk-steps__done { display: block; animation: dk-check-pop var(--dur-check) var(--ease-check); }
+.dk-steps__line { flex: 0 1 40px; min-width: 16px; height: 1px; background: var(--border-strong); transition: background var(--dur-ui); }
+.dk-steps__line.is-done { background: rgba(var(--succ-rgb), .6); }

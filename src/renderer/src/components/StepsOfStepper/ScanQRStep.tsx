@@ -1,68 +1,36 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-	Button,
-	Text,
-	Tooltip,
-	Position,
-	Dialog,
-	Classes,
-	H3,
-} from '@blueprintjs/core';
+import type React from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { makeStyles, createStyles } from '@material-ui/core';
-import { Row, Col } from 'react-flexbox-grid';
-import isProduction from '../../../../common/isProduction';
+import { useTranslation } from 'react-i18next';
 import config from '../../../../common/config';
 import { IpcEvents } from '../../../../common/IpcEvents.enum';
-import { useTranslation } from 'react-i18next';
 import Logo192 from '../../assets/logo192.png';
+import Icon from '@renderer/ui/Icon';
+import { showToast } from '@renderer/ui/toastStore';
 
 const { hostname } = config;
 
-const useStyles = makeStyles(() =>
-	createStyles({
-		smallQRCode: {
-			height: '100%',
-			border: '1px solid',
-			borderColor: 'rgba(0,0,0,0.0)',
-			padding: '10px',
-			borderRadius: '10px',
-			margin: '0 auto',
-			'&:hover': {
-				backgroundColor: 'rgba(0,0,0,0.12)',
-				border: '1px solid #8A9BA8',
-				cursor: 'zoom-in',
-			},
-		},
-		dialogQRWrapper: {
-			backgroundColor: 'white',
-			padding: '20px',
-			borderRadius: '10px',
-		},
-		bigQRCodeDialogRoot: {
-			'&:hover': {
-				cursor: 'zoom-out',
-			},
-			paddingBottom: '0px',
-		},
-	}),
-);
+interface ScanQRStepProps {
+	onOpenConnectedDevices?: () => void;
+}
 
-const ScanQRStep: React.FC = () => {
+const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 	const { t } = useTranslation();
-	const [clientViewerPort, setClientViewerPort] = useState('80'); // Default port, can be changed later
-	const classes = useStyles();
-
+	const [clientViewerPort, setClientViewerPort] = useState('80');
 	const [isViewerSlotAvailable, setIsViewerSlotAvailable] = useState(true);
 	const [roomID, setRoomID] = useState('');
-	const [LOCAL_LAN_IP, setLocalLanIP] = useState('');
+	const [localLanIP, setLocalLanIP] = useState('');
 	const [isQRCodeMagnified, setIsQRCodeMagnified] = useState(false);
+	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
 		window.electron.ipcRenderer
 			.invoke(IpcEvents.GetPort)
 			.then((port) => {
-				return setClientViewerPort(port);
+				if (port !== undefined && port !== null) {
+					setClientViewerPort(String(port));
+				}
 			})
 			.catch((error) => {
 				console.error('Failed to get port:', error);
@@ -117,26 +85,34 @@ const ScanQRStep: React.FC = () => {
 	useEffect(() => {
 		let cancelled = false;
 		const fetchRoomId = async (): Promise<void> => {
-			const roomId = await window.electron.ipcRenderer.invoke(
-				IpcEvents.GetWaitingForConnectionSharingSessionRoomId,
-			);
-			if (cancelled) return;
-			if (
-				typeof roomId === 'string' &&
-				roomId !== '' &&
-				isViewerSlotAvailable
-			) {
-				setRoomID(roomId);
-			} else {
-				setRoomID('');
+			try {
+				const roomId = await window.electron.ipcRenderer.invoke(
+					IpcEvents.GetWaitingForConnectionSharingSessionRoomId,
+				);
+				if (cancelled) return;
+				if (
+					typeof roomId === 'string' &&
+					roomId !== '' &&
+					isViewerSlotAvailable
+				) {
+					setRoomID(roomId);
+				} else {
+					setRoomID('');
+				}
+			} catch (error) {
+				console.error('Failed to get room ID:', error);
 			}
 		};
 
 		const fetchLocalIp = async (): Promise<void> => {
-			const gotIP =
-				await window.electron.ipcRenderer.invoke('get-local-lan-ip');
-			if (!cancelled && gotIP) {
-				setLocalLanIP(gotIP);
+			try {
+				const gotIP =
+					await window.electron.ipcRenderer.invoke('get-local-lan-ip');
+				if (!cancelled && gotIP) {
+					setLocalLanIP(gotIP);
+				}
+			} catch (error) {
+				console.error('Failed to get local LAN IP:', error);
 			}
 		};
 
@@ -156,233 +132,355 @@ const ScanQRStep: React.FC = () => {
 		};
 	}, [isViewerSlotAvailable]);
 
-	const portString = useMemo(() => {
-		return `:${clientViewerPort}`;
-	}, [clientViewerPort]);
-	const roomPath = useMemo(() => {
-		return roomID !== '' ? `/${roomID}` : '';
-	}, [roomID]);
+	useEffect(() => {
+		if (!isQRCodeMagnified) return;
+		const onKeyDown = (event: KeyboardEvent): void => {
+			if (event.key === 'Escape') {
+				setIsQRCodeMagnified(false);
+			}
+		};
+		window.addEventListener('keydown', onKeyDown);
+		return () => window.removeEventListener('keydown', onKeyDown);
+	}, [isQRCodeMagnified]);
+
+	const portString = useMemo(() => `:${clientViewerPort}`, [clientViewerPort]);
+	const roomPath = useMemo(() => (roomID !== '' ? `/${roomID}` : ''), [roomID]);
 	const shareUrl = useMemo(() => {
 		if (!isViewerSlotAvailable) return '';
-		if (LOCAL_LAN_IP === '') return '';
-		if (roomPath === '') return '';
-		return `http://${LOCAL_LAN_IP}${portString}${roomPath}`;
-	}, [LOCAL_LAN_IP, portString, roomPath, isViewerSlotAvailable]);
+		if (localLanIP === '' || roomPath === '') return '';
+		return `http://${localLanIP}${portString}${roomPath}`;
+	}, [localLanIP, portString, roomPath, isViewerSlotAvailable]);
+
 	const isQrInteractive = shareUrl !== '';
-	const connectionLimitTooltip = t('connection-limit-reached-tooltip');
-	const qrTooltipContent = isQrInteractive
-		? t('click-to-make-bigger')
-		: connectionLimitTooltip;
-	const copyTooltipContent = isQrInteractive
-		? t('click-to-copy')
-		: connectionLimitTooltip;
+
+	const handleCopyAddress = (): void => {
+		if (!isQrInteractive) return;
+		void window.electron.ipcRenderer.invoke(
+			IpcEvents.WriteTextToClipboard,
+			shareUrl,
+		);
+		setCopied(true);
+		showToast(t('ce-address-copied'), 'ok', 2600);
+		setTimeout(() => setCopied(false), 2000);
+	};
+
+	const handleGetPro = (): void => {
+		void window.electron.ipcRenderer.invoke(
+			IpcEvents.OpenExternalLink,
+			'https://deskreen.com/download',
+		);
+	};
+
+	if (!isViewerSlotAvailable) {
+		return (
+			<div className="dk-card ce-limit-card">
+				<span className="edition-tile" aria-hidden="true">
+					<Icon name="devices" size={22} />
+				</span>
+				<h2
+					style={{
+						fontSize: 'calc(20px * var(--text-scale, 1))',
+						fontWeight: 700,
+						color: 'var(--text-strong)',
+					}}
+				>
+					{t('one-viewing-client-is-connected-already')}
+				</h2>
+				<p
+					style={{
+						fontSize: 'var(--fs-small)',
+						color: 'var(--text-2)',
+						maxWidth: '46ch',
+						lineHeight: 1.5,
+					}}
+				>
+					{t('deskreen-ce-allows-only-one-client-at-same-time')}
+				</p>
+
+				<div
+					style={{
+						display: 'flex',
+						flexDirection: 'column',
+						alignItems: 'center',
+						gap: '6px',
+						width: '100%',
+						maxWidth: '320px',
+					}}
+				>
+					<div
+						style={{
+							display: 'flex',
+							justifyContent: 'space-between',
+							width: '100%',
+							fontSize: 'var(--fs-caption)',
+							color: 'var(--text-2)',
+						}}
+					>
+						<span>{t('viewing-client-connected-label')}</span>
+						<strong style={{ fontFamily: 'var(--font-num)' }}>1 / 1</strong>
+					</div>
+					<div className="ce-meter" aria-label="1 of 1">
+						<div className="ce-meter__fill is-full" style={{ width: '100%' }} />
+					</div>
+				</div>
+
+				<div className="ce-limit-actions">
+					<button
+						type="button"
+						className="dk-button edition-get"
+						data-plan="pro"
+						onClick={handleGetPro}
+					>
+						<Icon name="crown" size={18} />
+						<span>{t('ce-get-pro')}</span>
+					</button>
+					<span className="ce-limit-hint">
+						{t('this-will-be-available-only-in-pro-version')}
+					</span>
+					{onOpenConnectedDevices ? (
+						<button
+							type="button"
+							className="dk-button dk-button--secondary"
+							style={{ marginTop: '6px' }}
+							onClick={onOpenConnectedDevices}
+						>
+							<Icon name="devices" size={18} />
+							<span>{t('ce-manage-connected-device')}</span>
+						</button>
+					) : null}
+				</div>
+			</div>
+		);
+	}
 
 	return (
 		<>
-			<div style={{ textAlign: 'center' }}>
-				<Text>
-					<span
+			<div className="ce-two-col">
+				<div className="dk-card ce-qr-card">
+					<div className="ce-qr-wrap">
+						{isQrInteractive ? (
+							<button
+								id="magnify-qr-code-button"
+								type="button"
+								className="ce-qr-box"
+								title={t('click-to-make-bigger')}
+								aria-label={t('click-to-make-bigger')}
+								onClick={() => setIsQRCodeMagnified(true)}
+							>
+								<QRCodeSVG
+									value={shareUrl}
+									size={172}
+									level="H"
+									bgColor="#FFFFFF"
+									fgColor="#050E23"
+									imageSettings={{
+										src: Logo192,
+										width: 38,
+										height: 38,
+										excavate: true,
+									}}
+								/>
+							</button>
+						) : (
+							<div className="ce-qr-box" style={{ cursor: 'default' }}>
+								<span className="dk-spinner" style={{ width: 28, height: 28 }} />
+							</div>
+						)}
+						{isQrInteractive ? (
+							<div className="ce-qr-actions">
+								<button
+									type="button"
+									className="dk-button dk-button--tertiary dk-button--icon dk-button--sm"
+									title={t('click-to-make-bigger')}
+									aria-label={t('click-to-make-bigger')}
+									onClick={() => setIsQRCodeMagnified(true)}
+								>
+									<Icon name="maximize" size={16} />
+								</button>
+							</div>
+						) : null}
+					</div>
+
+					<p
 						style={{
-							backgroundColor: '#00f99273',
-							fontWeight: 900,
-							paddingRight: '8px',
-							paddingLeft: '8px',
-							borderRadius: '20px',
+							fontSize: 'var(--fs-small)',
+							color: 'var(--text-2)',
+							maxWidth: '38ch',
 						}}
 					>
 						{t(
-							'make-sure-your-computer-and-screen-viewing-device-are-connected-to-same-wi-fi',
+							'enter-the-following-address-in-browser-address-bar-on-any-device',
 						)}
-					</span>
-				</Text>
-			</div>
-			<div>
-				<Row>
-					<Col xs={12}>
-						<div style={{ textAlign: 'center' }}>
-							<Text className="bp3-text">
-								{t('scan-the-qr-code-to-connect')}
-							</Text>
-						</div>
-						<div
-							style={{
-								display: 'flex',
-								flexDirection: 'column',
-								alignItems: 'center',
-								justifyContent: 'center',
-								height: '100%',
-								marginBottom: '16px',
-							}}
-						>
-							<Tooltip content={qrTooltipContent} position={Position.LEFT}>
+					</p>
+
+					<button
+						type="button"
+						className={`ce-addr-btn${copied ? ' is-copied' : ''}`}
+						disabled={!isQrInteractive}
+						title={t('click-to-copy')}
+						onClick={handleCopyAddress}
+					>
+						<span>{isQrInteractive ? shareUrl : t('waiting-for-connection')}</span>
+						<Icon name={copied ? 'check' : 'copy'} size={16} />
+					</button>
+
+					<div className="ce-net-line">
+						<Icon name="wifi" size={16} />
+						<span>
+							{t(
+								'make-sure-your-computer-and-screen-viewing-device-are-connected-to-same-wi-fi',
+							)}
+						</span>
+					</div>
+				</div>
+
+				<div className="dk-card ce-info-card">
+					<h3
+						style={{
+							fontSize: 'var(--fs-section)',
+							fontWeight: 700,
+							color: 'var(--text-strong)',
+						}}
+					>
+						{t('scan-the-qr-code-to-connect')}
+					</h3>
+
+					<ol className="edition-steps">
+						<li>
+							<span className="edition-tile" aria-hidden="true">
+								<Icon name="qrcode" size={20} />
+							</span>
+							<div>
+								<b>{t('connect')}</b>
 								<span>
-									{isQrInteractive ? (
-										<Button
-											id="magnify-qr-code-button"
-											className={classes.smallQRCode}
-											onClick={() => {
-												if (!isQrInteractive) return;
-												setIsQRCodeMagnified(true);
-											}}
-											disabled={!isQrInteractive}
-										>
-											<QRCodeSVG
-												value={shareUrl}
-												level="H"
-												bgColor="rgba(0,0,0,0.0)"
-												fgColor="#000000"
-												imageSettings={{
-													// src: `http://127.0.0.1${portString}/logo192.png`,
-													src: Logo192,
-													width: 40,
-													height: 40,
-													excavate: true,
-												}}
-											/>
-										</Button>
-									) : (
-										<div
-											className={classes.smallQRCode}
-											style={{ cursor: 'not-allowed' }}
-										>
-											<img
-												src={Logo192}
-												alt={t('deskreen-logo')}
-												width={64}
-												height={64}
-											/>
-										</div>
+									{t(
+										'enter-the-following-address-in-browser-address-bar-on-any-device',
 									)}
 								</span>
-							</Tooltip>
-						</div>
-					</Col>
-				</Row>
-			</div>
-			<Row
-				style={{
-					marginBottom: '10px',
-					display: 'flex',
-					flexDirection: 'row',
-					alignItems: 'center',
-					justifyContent: 'center',
-					textAlign: 'center',
-				}}
-			>
-				<Text className="bp3-text-muted">
-					{isQrInteractive
-						? t(
-								'enter-the-following-address-in-browser-address-bar-on-any-device',
-							)
-						: t('one-viewing-client-is-connected-already')}
-				</Text>
-			</Row>
+							</div>
+						</li>
+						<li>
+							<span className="edition-tile" aria-hidden="true">
+								<Icon name="shield-check" size={20} />
+							</span>
+							<div>
+								<b>{t('allow')}</b>
+								<span>{t('someone-is-trying-to-connect-do-you-allow')}</span>
+							</div>
+						</li>
+						<li>
+							<span className="edition-tile" aria-hidden="true">
+								<Icon name="device-desktop" size={20} />
+							</span>
+							<div>
+								<b>{t('select')}</b>
+								<span>
+									{t('choose-entire-screen-or-app-window-you-want-to-share')}
+								</span>
+							</div>
+						</li>
+					</ol>
 
-			<Row
-				style={{
-					display: 'flex',
-					flexDirection: 'row',
-					justifyContent: 'center',
-				}}
-			>
-				<Tooltip content={copyTooltipContent} position={Position.TOP}>
-					<span>
-						<Button
-							intent={isQrInteractive ? 'primary' : 'none'}
-							icon="duplicate"
-							style={{ borderRadius: '100px' }}
-							disabled={!isQrInteractive}
-							onClick={() => {
-								if (!isQrInteractive) return;
-								window.electron.ipcRenderer.invoke(
-									IpcEvents.WriteTextToClipboard,
-									shareUrl,
-								);
+					<p className="edition-note">
+						{t('deskreen-ce-allows-only-one-client-at-same-time')}
+					</p>
+				</div>
+			</div>
+
+			{isQrInteractive && isQRCodeMagnified
+				? createPortal(
+						<div
+							className="ce-dialog-backdrop"
+							role="dialog"
+							aria-modal="true"
+							aria-label={t('scan-the-qr-code-to-connect')}
+							onClick={(event) => {
+								if (event.target === event.currentTarget) {
+									setIsQRCodeMagnified(false);
+								}
 							}}
 						>
-							{isQrInteractive ? shareUrl : t('viewing-client-connected-label')}
-						</Button>
-					</span>
-				</Tooltip>
-			</Row>
-			{!isQrInteractive && (
-				<>
-					<Row
-						style={{
-							marginTop: '12px',
-							marginBottom: '6px',
-							display: 'flex',
-							flexDirection: 'row',
-							alignItems: 'center',
-							justifyContent: 'center',
-							textAlign: 'center',
-						}}
-					>
-						<Text className="bp3-text-muted">
-							{t('deskreen-ce-allows-only-one-client-at-same-time')}
-						</Text>
-					</Row>
-					<Row
-						style={{
-							marginBottom: '10px',
-							display: 'flex',
-							flexDirection: 'row',
-							alignItems: 'center',
-							justifyContent: 'center',
-							textAlign: 'center',
-						}}
-					>
-						<Text className="bp3-text-muted">
-							{t('this-will-be-available-only-in-pro-version')}
-						</Text>
-					</Row>
-				</>
-			)}
+							<div
+								id="qr-code-dialog-inner"
+								className="ce-dialog-panel"
+								style={{ alignItems: 'center', textAlign: 'center' }}
+							>
+								<div
+									style={{
+										display: 'flex',
+										alignItems: 'center',
+										justifyContent: 'space-between',
+										width: '100%',
+									}}
+								>
+									<h2 className="dk-dialog__title">
+										{t('scan-the-qr-code-to-connect')}
+									</h2>
+									<button
+										type="button"
+										className="dk-icon-button"
+										aria-label={t('close')}
+										onClick={() => setIsQRCodeMagnified(false)}
+									>
+										<Icon name="x" size={18} />
+									</button>
+								</div>
 
-			<Dialog
-				className={classes.bigQRCodeDialogRoot}
-				isOpen={isQrInteractive && isQRCodeMagnified}
-				onClose={() => setIsQRCodeMagnified(false)}
-				canEscapeKeyClose
-				canOutsideClickClose
-				transitionDuration={isProduction() ? 700 : 0}
-				style={{ position: 'relative', top: '0px' }}
-				usePortal={false}
-			>
-				<Row
-					id="qr-code-dialog-inner"
-					className={Classes.DIALOG_BODY}
-					center="xs"
-					middle="xs"
-					onClick={() => setIsQRCodeMagnified(false)}
-				>
-					<Col xs={11} className={classes.dialogQRWrapper}>
-						{/* eslint-disable-next-line @typescript-eslint/ban-ts-comment */}
-						{/* @ts-ignore */}
-						<QRCodeSVG
-							value={isQrInteractive ? shareUrl : 'INACTIVE'}
-							level="H"
-							imageSettings={{
-								// src: `http://127.0.0.1${portString}/logo192.png`,
-								src: Logo192,
-								width: 25,
-								height: 25,
-								excavate: true,
-							}}
-							width="390px"
-							height="390px"
-						/>
-					</Col>
-					<Col>
-						<H3>
-							{isQrInteractive
-								? `${hostname}${portString}${roomPath}`
-								: t('waiting-for-connection')}
-						</H3>
-						<H3>{isQrInteractive ? shareUrl : t('waiting-for-connection')}</H3>
-					</Col>
-				</Row>
-			</Dialog>
+								<div
+									style={{
+										padding: '18px',
+										borderRadius: '20px',
+										background: '#FFFFFF',
+										display: 'inline-flex',
+									}}
+								>
+									<QRCodeSVG
+										value={shareUrl}
+										size={300}
+										level="H"
+										bgColor="#FFFFFF"
+										fgColor="#050E23"
+										imageSettings={{
+											src: Logo192,
+											width: 48,
+											height: 48,
+											excavate: true,
+										}}
+									/>
+								</div>
+
+								<div
+									style={{
+										display: 'flex',
+										flexDirection: 'column',
+										gap: '6px',
+										width: '100%',
+										alignItems: 'center',
+									}}
+								>
+									<button
+										type="button"
+										className={`ce-addr-btn${copied ? ' is-copied' : ''}`}
+										onClick={handleCopyAddress}
+									>
+										<span>{shareUrl}</span>
+										<Icon name={copied ? 'check' : 'copy'} size={16} />
+									</button>
+									<span
+										style={{
+											fontSize: 'var(--fs-caption)',
+											fontFamily: 'var(--font-mono)',
+											color: 'var(--text-3)',
+										}}
+									>
+										{`${hostname}${portString}${roomPath}`}
+									</span>
+								</div>
+							</div>
+						</div>,
+						document.body,
+					)
+				: null}
 		</>
 	);
 };

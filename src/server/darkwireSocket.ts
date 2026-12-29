@@ -110,6 +110,14 @@ export default class Socket implements SocketOPTS {
 			this.socket.to(this.roomId).emit('MESSAGE', payload);
 		});
 
+		this.socket.on('COMPAT_FRAME', (payload) => {
+			this.socket.to(this.roomId).emit('COMPAT_FRAME', payload);
+		});
+
+		this.socket.on('COMPAT_FRAME_ACK', (payload) => {
+			this.socket.to(this.roomId).emit('COMPAT_FRAME_ACK', payload);
+		});
+
 		this.socket.on('DISCONNECT_SOCKET_BY_DEVICE_IP', async (payload) => {
 			const room: Room = (await this.fetchRoom()) as Room;
 			const ownerUser = (room.users || []).find(

@@ -33,8 +33,7 @@ export default class RendererWebrtcHelpersService {
 			show: is.dev, // show in dev only
 			webPreferences: {
 				preload: this.resolvePreloadScriptPath('helperRenderer'),
-				// contextIsolation: true,
-				// nodeIntegration: true,
+				backgroundThrottling: false,
 				nodeIntegration: true,
 				nodeIntegrationInSubFrames: true,
 				nodeIntegrationInWorker: true,

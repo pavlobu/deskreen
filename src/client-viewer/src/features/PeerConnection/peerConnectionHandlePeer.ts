@@ -1,11 +1,11 @@
+import { ErrorMessage } from '../../components/ErrorDialog/ErrorMessageEnum';
+import { VideoQuality } from '../VideoAutoQualityOptimizer/VideoQualityEnum';
+import PeerConnectionPeerIsNullError from './errors/PeerConnectionPeerIsNullError';
+import { ScreenSharingSource } from './ScreenSharingSourceEnum';
 import {
 	prepareDataMessageToChangeQuality,
 	prepareDataMessageToGetSharingSourceType,
 } from './simplePeerDataMessages';
-import { VideoQuality } from '../VideoAutoQualityOptimizer/VideoQualityEnum';
-import { ErrorMessage } from '../../components/ErrorDialog/ErrorMessageEnum';
-import PeerConnectionPeerIsNullError from './errors/PeerConnectionPeerIsNullError';
-import { ScreenSharingSource } from './ScreenSharingSourceEnum';
 
 export function getSharingShourceType(peerConnection: PeerConnection) {
 	try {
@@ -19,10 +19,25 @@ export default (peerConnection: PeerConnection) => {
 	if (peerConnection.peer === null) {
 		throw new PeerConnectionPeerIsNullError();
 	}
-	peerConnection.peer.on('stream', (stream) => {
-		peerConnection.setUrlCallback(stream);
 
-		setTimeout(() => {
+	let optimizerBootstrapped = false;
+
+	peerConnection.peer.on('rawchannel', (channel: RTCDataChannel) => {
+		peerConnection.handleCompatFrameChannel(channel);
+	});
+
+	peerConnection.peer.on('stream', (stream: MediaStream) => {
+		peerConnection.handleCompressedStream(stream);
+
+		if (!optimizerBootstrapped) {
+			optimizerBootstrapped = true;
+
+			peerConnection.videoAutoQualityOptimizer.setEnabledCheck(
+				() =>
+					peerConnection.videoQuality === VideoQuality.Q_AUTO &&
+					!peerConnection.isUsingCompatibleImages(),
+			);
+
 			peerConnection.videoAutoQualityOptimizer.setGoodQualityCallback(() => {
 				if (peerConnection.videoQuality === VideoQuality.Q_AUTO) {
 					try {
@@ -42,25 +57,24 @@ export default (peerConnection: PeerConnection) => {
 					}
 				}
 			});
-		}, 1000);
 
-		peerConnection.videoAutoQualityOptimizer.startOptimizationLoop();
+			peerConnection.videoAutoQualityOptimizer.startOptimizationLoop();
 
-		setTimeout(getSharingShourceType, 1000, peerConnection);
+			setTimeout(getSharingShourceType, 1000, peerConnection);
+		}
 
 		peerConnection.isStreamStarted = true;
 
-		// if any transient error dialog was shown earlier, close it now
+		// Close any transient error state now that live media has arrived
 		try {
 			peerConnection.UIHandler.setIsErrorDialogOpen(false);
 			peerConnection.UIHandler.errorDialogMessage = ErrorMessage.UNKNOWN_ERROR;
-		} catch (_) {
+		} catch {
 			// ignore
 		}
 	});
 
-	peerConnection.peer.on('signal', (data) => {
-		// fired when webrtc done preparation to start call on peerConnection machine
+	peerConnection.peer.on('signal', (data: string) => {
 		peerConnection.sendEncryptedMessage({
 			type: 'CALL_ACCEPTED',
 			payload: {
@@ -69,19 +83,27 @@ export default (peerConnection: PeerConnection) => {
 		});
 	});
 
-	peerConnection.peer.on('data', (data) => {
-		const dataJSON = JSON.parse(data);
+	peerConnection.peer.on('data', (data: string) => {
+		try {
+			const dataJSON = JSON.parse(data) as {
+				type?: string;
+				payload?: { value?: string };
+			};
 
-		if (dataJSON.type === 'screen_sharing_source_type') {
-			peerConnection.screenSharingSourceType = dataJSON.payload.value;
-			if (
-				peerConnection.screenSharingSourceType === ScreenSharingSource.SCREEN ||
-				peerConnection.screenSharingSourceType === ScreenSharingSource.WINDOW
-			) {
-				peerConnection.UIHandler.setScreenSharingSourceTypeCallback(
-					peerConnection.screenSharingSourceType,
-				);
+			if (dataJSON.type === 'screen_sharing_source_type') {
+				peerConnection.screenSharingSourceType = dataJSON.payload?.value;
+				if (
+					peerConnection.screenSharingSourceType ===
+						ScreenSharingSource.SCREEN ||
+					peerConnection.screenSharingSourceType === ScreenSharingSource.WINDOW
+				) {
+					peerConnection.UIHandler.setScreenSharingSourceTypeCallback(
+						peerConnection.screenSharingSourceType,
+					);
+				}
 			}
+		} catch (err) {
+			console.warn('Ignoring malformed host data message:', err);
 		}
 	});
 };

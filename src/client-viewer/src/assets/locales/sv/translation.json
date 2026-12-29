@@ -67,5 +67,16 @@
 	"Data goes to: Google Analytics. See their privacy policy.": "Data skickas till: Google Analytics. Se deras integritetspolicy.",
 	"Accept": "Acceptera",
 	"Disagree": "Avböj",
-	"re-initiate-connection": "Återanslut"
+	"re-initiate-connection": "Återanslut",
+	"Data goes to: Google Analytics. See": "Data skickas till: Google Analytics. Se",
+	"vw-default-player-desc": "Använd webbläsarens inbyggda videospelare (rekommenderas för iPad, iPhone och äldre enheter).",
+	"vw-exit-fullscreen": "Avsluta",
+	"vw-fullscreen": "Helskärm",
+	"vw-hide-bar": "Dölj fält",
+	"vw-language": "Språk",
+	"vw-menu": "Meny",
+	"vw-quality": "Videokvalitet",
+	"vw-quality-window-note": "Kvalitetsval är tillgängligt när hela skärmen delas.",
+	"vw-show-bar": "Visa kontroller",
+	"vw-tap-to-start": "Tryck för att starta uppspelning"
 }

@@ -8,6 +8,7 @@ import {
 // @ts-ignore
 import react from '@vitejs/plugin-react';
 import fs from 'fs-extra';
+import { scaleTextPlugin } from './src/renderer/scaleTextPlugin';
 
 // Custom Vite plugin to copy the 'client-viewer/dist' directory
 const copyClientViewerStaticFiles = () => {
@@ -31,34 +32,6 @@ const copyClientViewerStaticFiles = () => {
 				);
 			} catch (err) {
 				console.error(`Error copying static files: ${err}`);
-			}
-		},
-	};
-};
-
-const copySimplePeerMinJsStaticFiles = () => {
-	return {
-		name: 'copy-simple-peer-min-js-static-files',
-		async writeBundle() {
-			const sourceFile = resolve(
-				__dirname,
-				'node_modules/simple-peer/simplepeer.min.js',
-			);
-			const destDir = resolve(__dirname, 'out/renderer/assets');
-
-			console.log(`Attempting to copy simple-peer.min.js from: ${sourceFile}`);
-			console.log(`To destination: ${destDir}`);
-
-			try {
-				// Ensure the destination directory exists
-				await fs.ensureDir(destDir);
-				// Copy the file to the destination
-				await fs.copyFile(sourceFile, resolve(destDir, 'simplepeer.min.js'));
-				console.log(
-					'Successfully copied simple-peer.min.js to out/client-viewer/static/js',
-				);
-			} catch (err) {
-				console.error(`Error copying simple-peer.min.js: ${err}`);
 			}
 		},
 	};
@@ -99,9 +72,9 @@ export default defineConfig({
 			},
 		},
 		plugins: [
+			scaleTextPlugin(),
 			react(),
 			copyClientViewerStaticFiles(),
-			copySimplePeerMinJsStaticFiles(),
 		],
 	},
 });

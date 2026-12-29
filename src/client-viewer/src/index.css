@@ -1,90 +1,122 @@
-@import "normalize.css";
-@import "@blueprintjs/core/lib/css/blueprint.css";
-/*@import "@blueprintjs/icons/lib/css/blueprint-icons.css";*/
+@import './styles/tokens.css';
+@import './styles/base.css';
+@import './styles/lobby.css';
+@import './styles/player.css';
+@import './styles/panels.css';
+@import './styles/dialogs.css';
+@import './styles/responsive.css';
 
-body {
-	margin: 0;
-	font-family:
-		-apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
-		"Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
+/* CE viewer video stage: light theme uses light stage (--stage), dark uses dark (--stage) */
+.vw-stage-root {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	background: var(--stage);
+	overflow: hidden;
 }
 
-code {
-	font-family:
-		source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+.vw-stage-surface {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	background: var(--stage);
+	overflow: hidden;
 }
 
-/*:root {*/
-/*  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;*/
-/*  line-height: 1.5;*/
-/*  font-weight: 400;*/
+.vw-stage-video {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	background: transparent;
+}
 
-/*  color-scheme: light dark;*/
-/*  color: rgba(255, 255, 255, 0.87);*/
-/*  background-color: #242424;*/
+.vw-compat-image-surface,
+.vw-compat-image-surface > img {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	width: 100% !important;
+	height: 100% !important;
+	object-fit: contain !important;
+	object-position: center;
+	display: block;
+	background: transparent;
+	user-select: none;
+	-webkit-user-select: none;
+	pointer-events: none;
+}
 
-/*  font-synthesis: none;*/
-/*  text-rendering: optimizeLegibility;*/
-/*  -webkit-font-smoothing: antialiased;*/
-/*  -moz-osx-font-smoothing: grayscale;*/
-/*}*/
+/* Override video.js container background so light theme never has a black halo */
+.vw-stage-surface .video-js {
+	background-color: transparent !important;
+}
 
-/*a {*/
-/*  font-weight: 500;*/
-/*  color: #646cff;*/
-/*  text-decoration: inherit;*/
-/*}*/
-/*a:hover {*/
-/*  color: #535bf2;*/
-/*}*/
+/* Viewport fullscreen fallback for browsers without native Fullscreen API */
+:root[data-viewport-fullscreen='true'],
+:root[data-viewport-fullscreen='true'] body {
+	overflow: hidden !important;
+	height: 100% !important;
+	overscroll-behavior: none;
+}
 
-/*body {*/
-/*  margin: 0;*/
-/*  display: flex;*/
-/*  place-items: center;*/
-/*  min-width: 320px;*/
-/*  min-height: 100vh;*/
-/*}*/
+/* Older iPad/Safari can retain stale viewport units when entering/exiting body fullscreen */
+body:fullscreen .vw-stage-root,
+body:-webkit-full-screen .vw-stage-root {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+}
 
-/*h1 {*/
-/*  font-size: 3.2em;*/
-/*  line-height: 1.1;*/
-/*}*/
+/* Privacy consent: Don't allow is smaller than Allow, below it, styled as a quiet link button */
+.vw-answer {
+	padding-top: 8px;
+}
 
-/*button {*/
-/*  border-radius: 8px;*/
-/*  border: 1px solid transparent;*/
-/*  padding: 0.6em 1.2em;*/
-/*  font-size: 1em;*/
-/*  font-weight: 500;*/
-/*  font-family: inherit;*/
-/*  background-color: #1a1a1a;*/
-/*  cursor: pointer;*/
-/*  transition: border-color 0.25s;*/
-/*}*/
-/*button:hover {*/
-/*  border-color: #646cff;*/
-/*}*/
-/*button:focus,*/
-/*button:focus-visible {*/
-/*  outline: 4px auto -webkit-focus-ring-color;*/
-/*}*/
+.vw-answer .vw-deny-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 36px;
+	padding: 4px 12px;
+	border: 0;
+	background: transparent;
+	color: var(--text-2);
+	font: 400 13px/1.2 var(--font);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
 
-/*@media (prefers-color-scheme: light) {*/
-/*  :root {*/
-/*    color: #213547;*/
-/*    background-color: #ffffff;*/
-/*  }*/
-/*  a:hover {*/
-/*    color: #747bff;*/
-/*  }*/
-/*  button {*/
-/*    background-color: #f9f9f9;*/
-/*  }*/
-/*}*/
+.vw-answer .vw-deny-link:hover {
+	color: var(--text);
+}
 
-.rounded-pill-button {
-	border-radius: 9999px;
+/* Subtle disabled note in CE Video panel */
+.vw-ce-tag {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: rgba(var(--pri-rgb), 0.14);
+	color: var(--pri);
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+[data-theme='dark'] .vw-ce-tag {
+	color: #c7bdff;
+	background: rgba(155, 92, 246, 0.18);
 }

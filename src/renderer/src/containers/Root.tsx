@@ -1,10 +1,8 @@
-import { FocusStyleManager } from '@blueprintjs/core';
-import { SettingsProvider } from './SettingsProvider';
+import type React from 'react';
 import HomePage from '@renderer/containers/HomePage';
+import { SettingsProvider } from './SettingsProvider';
 
-FocusStyleManager.onlyShowFocusOnTabs();
-
-const Root = () => {
+const Root: React.FC = () => {
 	return (
 		<SettingsProvider>
 			<HomePage />

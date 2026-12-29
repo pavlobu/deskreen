@@ -60,17 +60,22 @@ const ioHandleOnConnection = (socket): void => {
 
 function setStaticFileHeaders(
 	ctx: Koa.ParameterizedContext<Koa.DefaultState, Koa.DefaultContext>,
+	noCache = false,
 ): void {
-	ctx.set({
-		'strict-transport-security': 'max-age=31536000',
+	const headers: Record<string, string> = {
 		'X-Frame-Options': 'deny',
 		'X-XSS-Protection': '1; mode=block',
 		'X-Content-Type-Options': 'nosniff',
 		'Referrer-Policy': 'no-referrer',
 		'Feature-Policy':
 			"geolocation 'none'; vr 'none'; payment 'none'; microphone 'none'",
-		// 'Cache-Control': 'max-age=0', // make browser get fresh files and make new connection when client connected
-	});
+	};
+	if (noCache) {
+		headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+		headers.Pragma = 'no-cache';
+		headers.Expires = '0';
+	}
+	ctx.set(headers);
 }
 
 class DeskreenSignalingServer {
@@ -119,12 +124,16 @@ class DeskreenSignalingServer {
 
 		if (clientDistDirectory) {
 			this.app.use(async (ctx, next) => {
-				setStaticFileHeaders(ctx);
+				const isHtml =
+					ctx.path === '/' ||
+					ctx.path.endsWith('.html') ||
+					!ctx.path.includes('.');
+				setStaticFileHeaders(ctx, isHtml);
 				await koaStatic(clientDistDirectory)(ctx, next);
 			});
 
 			this.app.use(async (ctx) => {
-				setStaticFileHeaders(ctx);
+				setStaticFileHeaders(ctx, true);
 				await koaSend(ctx, 'index.html', { root: clientDistDirectory });
 			});
 		} else {
@@ -139,6 +148,7 @@ class DeskreenSignalingServer {
 		const io = new Server(this.server, {
 			pingInterval: 20000,
 			pingTimeout: 5000,
+			maxHttpBufferSize: 8 * 1024 * 1024,
 			serveClient: false,
 		});
 

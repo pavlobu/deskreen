@@ -1,0 +1,112 @@
+/* Base: reset, type, focus, helpers, scrollbars, shared keyframes, reduced motion. */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+	font-family: var(--font-ui);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	color: var(--text);
+	background: var(--app-bg);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+	-webkit-text-size-adjust: 100%;
+}
+
+/* Supreme has no Cyrillic or CJK glyphs: mixing it with a fallback font inside one word looks broken,
+   so these locales use the system font for everything (theme.js applyLocale sets data-script). */
+html[data-script="system"] { font-family: var(--font-system); }
+
+body { margin: 0; min-height: 100vh; background: var(--app-bg); color: var(--text); }
+
+/* Desktop app, not a web page: no text selection on chrome, I-beam only where text is meant to be copied. */
+.dk-app { user-select: none; -webkit-user-select: none; cursor: default; }
+.dk-app :is(input, textarea, [contenteditable], .dk-url, .dk-selectable, .dk-details dd) { user-select: text; -webkit-user-select: text; }
+
+::selection { background: var(--selection); }
+
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+img, svg { display: block; }
+.dk-icon { flex: none; }
+:where(h1, h2, h3, h4, p, ol, ul, dl, dd, figure) { margin: 0; }
+:where(ol, ul) { padding: 0; list-style: none; }
+[hidden] { display: none !important; }
+
+/* One focus ring everywhere: 2 px gap, 2 px ring. Pointer focus never shows it. */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.dk-sr-only {
+	position: absolute !important;
+	width: 1px; height: 1px;
+	margin: -1px; padding: 0;
+	overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%);
+	white-space: nowrap; border: 0;
+}
+
+/* Supreme has proportional digits and no tnum feature: timers and counters use the system face,
+   which has tabular digits on macOS and Windows, so the text never shifts while it counts. */
+.dk-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.dk-mono { font-family: var(--font-mono); font-size: .92em; letter-spacing: 0; }
+
+.dk-overline {
+	font-size: var(--fs-caption);
+	letter-spacing: var(--tracking-overline);
+	text-transform: uppercase;
+	color: var(--text-3);
+}
+
+.dk-tag {
+	display: inline-flex; align-items: center;
+	height: 20px; padding: 0 8px;
+	border-radius: var(--radius-pill);
+	background: var(--chip-count-bg);
+	color: var(--text-2);
+	font-size: var(--fs-tiny);
+	white-space: nowrap;
+}
+
+/* Scrollbars: thin, themed, only inside scrolling areas. */
+.dk-scroll { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
+@supports not (scrollbar-color: auto) {
+	.dk-scroll { scrollbar-width: auto; }
+	.dk-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+	.dk-scroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--scrollbar) padding-box; }
+	.dk-scroll::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-hover); }
+	.dk-scroll::-webkit-scrollbar-track, .dk-scroll::-webkit-scrollbar-corner { background: transparent; }
+}
+
+/* Shared keyframes (names prefixed so host CSS cannot collide). */
+@keyframes dk-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes dk-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dk-breathe { 50% { opacity: .35; } }
+@keyframes dk-spin { to { transform: rotate(360deg); } }
+@keyframes dk-ring {
+	0% { transform: rotate(0); }
+	12% { transform: rotate(20deg); }
+	26% { transform: rotate(-16deg); }
+	40% { transform: rotate(11deg); }
+	54% { transform: rotate(-7deg); }
+	68% { transform: rotate(3deg); }
+	100% { transform: rotate(0); }
+}
+@keyframes dk-lamp { 50% { box-shadow: 0 0 2px rgba(var(--succ-rgb), .4); } }
+
+/* Reduced motion: every animation and transition stops; state still changes instantly. */
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after {
+		animation-duration: .01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: .01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* Windows high contrast and forced colours: keep borders and focus visible. */
+@media (forced-colors: active) {
+	:focus-visible { outline: 2px solid Highlight; }
+	.dk-button, .dk-header-button, .dk-field, .dk-switch, .dk-chip, .dk-source-card, .dk-row { border: 1px solid CanvasText; }
+	.dk-switch[aria-checked="true"] { background: Highlight; }
+}

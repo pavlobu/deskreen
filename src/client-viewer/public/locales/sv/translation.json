@@ -79,5 +79,16 @@
 	"Enable Analytics": "Aktivera analys",
 	"Disable Analytics": "Inaktivera analys",
 	"Click the Disable button below to stop tracking. (We'll respect this choice, but you might miss out on future improvements based on collective feedback.)": "Klicka på knappen Inaktivera nedan för att stoppa spårning. (Vi respekterar detta val, men du kan missa framtida förbättringar baserade på kollektiv feedback.)",
-	"their privacy policy": "deras integritetspolicy"
+	"their privacy policy": "deras integritetspolicy",
+	"Data goes to: Google Analytics. See": "Data skickas till: Google Analytics. Se",
+	"vw-default-player-desc": "Använd webbläsarens inbyggda videospelare (rekommenderas för iPad, iPhone och äldre enheter).",
+	"vw-exit-fullscreen": "Avsluta",
+	"vw-fullscreen": "Helskärm",
+	"vw-hide-bar": "Dölj fält",
+	"vw-language": "Språk",
+	"vw-menu": "Meny",
+	"vw-quality": "Videokvalitet",
+	"vw-quality-window-note": "Kvalitetsval är tillgängligt när hela skärmen delas.",
+	"vw-show-bar": "Visa kontroller",
+	"vw-tap-to-start": "Tryck för att starta uppspelning"
 }

@@ -8,6 +8,7 @@ type LoadingSharingIconType =
 type ScreenSharingSourceType =
 	| ScreenSharingSourceEnum.SCREEN
 	| ScreenSharingSourceEnum.WINDOW;
+type PlaybackSourceType = MediaStream | HTMLDivElement;
 type CreatePeerConnectionUseEffectParams = {
 	connectionRoomId: string;
 	peer: undefined | PeerConnection;
@@ -18,12 +19,12 @@ type CreatePeerConnectionUseEffectParams = {
 	setScreenSharingSourceType: (_: ScreenSharingSourceType) => void;
 	setDialogErrorMessage: (_: ErrorMessage) => void;
 	setIsErrorDialogOpen: (_: boolean) => void;
-	setUrl: (_: MediaStream | null) => void;
+	setUrl: (_: PlaybackSourceType | null) => void;
 	setPeer: (_: undefined | PeerConnection) => void;
 };
 type handleDisplayingLoadingSharingIconLoopParams = {
 	promptStep: number;
-	url: MediaStream | null;
+	url: PlaybackSourceType | null;
 	setIsShownLoadingSharingIcon: (_: boolean) => void;
 	loadingSharingIconType: LoadingSharingIconType;
 	isShownLoadingSharingIcon: boolean;

@@ -79,5 +79,16 @@
 	"Enable Analytics": "Habilitar Analítica",
 	"Disable Analytics": "Deshabilitar Analítica",
 	"Click the Disable button below to stop tracking. (We'll respect this choice, but you might miss out on future improvements based on collective feedback.)": "Haz clic en el botón Deshabilitar a continuación para detener el seguimiento. (Respetaremos esta elección, pero podrías perderte mejoras futuras basadas en comentarios colectivos).",
-	"their privacy policy": "su política de privacidad"
+	"their privacy policy": "su política de privacidad",
+	"Data goes to: Google Analytics. See": "Los datos van a: Google Analytics. Ver",
+	"vw-default-player-desc": "Usa el reproductor integrado del navegador (recomendado en iPad, iPhone y dispositivos antiguos).",
+	"vw-exit-fullscreen": "Salir",
+	"vw-fullscreen": "Pantalla compl.",
+	"vw-hide-bar": "Ocultar barra",
+	"vw-language": "Idioma",
+	"vw-menu": "Menú",
+	"vw-quality": "Calidad de video",
+	"vw-quality-window-note": "El ajuste de calidad está disponible al compartir la pantalla completa.",
+	"vw-show-bar": "Mostrar controles",
+	"vw-tap-to-start": "Toca para iniciar la reproducción"
 }

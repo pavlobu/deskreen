@@ -1,5 +1,4 @@
 import { IpcEvents } from '../../../../common/IpcEvents.enum';
-import NullSimplePeer from './NullSimplePeer';
 import NullUser from './NullUser';
 
 export default function handleSelfDestroy(
@@ -11,7 +10,7 @@ export default function handleSelfDestroy(
 		peerConnection.partnerDeviceDetails.id,
 	);
 
-	// remove window event listener
+	// Remove window event listener
 	if (peerConnection.beforeunloadHandler) {
 		window.removeEventListener(
 			'beforeunload',
@@ -20,19 +19,20 @@ export default function handleSelfDestroy(
 		peerConnection.beforeunloadHandler = null;
 	}
 
-	// cleanup peer connection and remove all event listeners
-	if (peerConnection.peer !== NullSimplePeer) {
+	peerConnection.compatibleFrameSender.dispose();
+
+	// Cleanup peer connection and remove all event listeners
+	if (peerConnection.peer !== null) {
 		try {
-			// remove all event listeners before destroying
 			peerConnection.peer.removeAllListeners();
 			peerConnection.peer.destroy();
 		} catch (error) {
 			console.error('Error destroying peer:', error);
 		}
-		peerConnection.peer = NullSimplePeer;
+		peerConnection.peer = null;
 	}
 
-	// cleanup media stream
+	// Cleanup media stream
 	if (peerConnection.localStream) {
 		peerConnection.localStream.getTracks().forEach((track) => {
 			track.stop();
@@ -40,7 +40,7 @@ export default function handleSelfDestroy(
 		peerConnection.localStream = null;
 	}
 
-	// cleanup socket
+	// Cleanup socket
 	peerConnection.socket.removeAllListeners();
 	peerConnection.socket.disconnect();
 

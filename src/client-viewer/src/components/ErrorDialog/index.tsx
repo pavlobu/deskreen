@@ -1,8 +1,7 @@
-import { Classes, Dialog, Divider, H1, H2, H3, Icon } from '@blueprintjs/core';
-import { Col, Row } from 'react-flexbox-grid';
+import type React from 'react';
 import { useTranslation } from 'react-i18next';
-import './index.css';
-import { type ErrorMessageType } from './ErrorMessageEnum';
+import type { ErrorMessageType } from './ErrorMessageEnum';
+import Icon from '../../ui/Icon';
 
 interface ErrorDialogProps {
 	isOpen: boolean;
@@ -10,60 +9,32 @@ interface ErrorDialogProps {
 	errorMessage: ErrorMessageType;
 }
 
-function ErrorDialog(props: ErrorDialogProps) {
+const ErrorDialog: React.FC<ErrorDialogProps> = ({ isOpen, errorMessage }) => {
 	const { t } = useTranslation();
-	const { errorMessage, isOpen, setIsOpen } = props;
+
+	if (!isOpen) return null;
 
 	return (
-		<Dialog
-			className="error-dialog"
-			autoFocus
-			canEscapeKeyClose
-			canOutsideClickClose={false}
-			enforceFocus
-			isOpen={isOpen}
-			// usePortal
-			style={{
-				width: '90%',
-				maxWidth: '1200px',
-			}}
-			backdropClassName="error-dialog-backdrop"
-			onClose={() => {
-				setIsOpen(false);
-			}}
-		>
-			<Row center="xs" style={{ marginTop: '10px' }}>
-				<Col xs={12}>
-					<H3 className={Classes.TEXT_MUTED}>
-						{t('Deskreen CE Error Dialog')}
-					</H3>
-				</Col>
-			</Row>
-			<Row middle="xs" center="xs" style={{ padding: '20px', width: '100%' }}>
-				<Col xs={12} md={10} lg={6}>
-					<Row middle="xs" center="xs">
-						<Col xs={1}>
-							<Icon icon="error" size={52} color="#8A9BA8" />
-						</Col>
-						<Col xs={11}>
-							<H1
-								className={Classes.TEXT_DISABLED}
-								style={{ marginBottom: '0px' }}
-							>
-								{`${t('Something went wrong')} :(`}
-							</H1>
-						</Col>
-					</Row>
-				</Col>
-			</Row>
-			<Divider />
-			<div className={Classes.DIALOG_BODY}>
-				<H3 className={Classes.TEXT_MUTED}>{t(`${errorMessage}`)}</H3>
-				<Divider />
-				<H2>{`${t('You may close this browser window then try to connect again')}.`}</H2>
+		<div className="vw-ov" role="alertdialog" aria-modal="true">
+			<div className="vw-lost" style={{ position: 'static', transform: 'none' }}>
+				<span className="vw-ic warn" aria-hidden="true">
+					<Icon name="alert-triangle" size={26} />
+				</span>
+				<h2>{t(errorMessage)}</h2>
+				<p>{t('You may close this browser window then try to connect again')}</p>
+				<div className="vw-acts" style={{ gridTemplateColumns: '1fr' }}>
+					<button
+						type="button"
+						className="vw-btn pri"
+						onClick={() => window.location.reload()}
+					>
+						<Icon name="refresh" size={18} />
+						<span>{t('re-initiate-connection')}</span>
+					</button>
+				</div>
 			</div>
-		</Dialog>
+		</div>
 	);
-}
+};
 
 export default ErrorDialog;

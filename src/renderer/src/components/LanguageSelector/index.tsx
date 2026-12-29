@@ -1,5 +1,5 @@
-import React, { useContext, useEffect, useState } from 'react';
-import { HTMLSelect } from '@blueprintjs/core';
+import type React from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import { SettingsContext } from '@renderer/contexts/SettingsContext';
 import i18n_client, {
 	getLangFullNameToLangISOKeyMap,
@@ -8,48 +8,68 @@ import i18n_client, {
 import { IpcEvents } from '../../../../common/IpcEvents.enum';
 import config from '../../../../common/app.lang.config';
 
-export default function LanguageSelector() {
-	const { setCurrentLanguageHook } = useContext(SettingsContext);
+interface LanguageSelectorProps {
+	id?: string;
+	ariaLabel?: string;
+}
 
-	const [languagesList, setLanguagesList] = useState([] as string[]);
+export default function LanguageSelector({
+	id,
+	ariaLabel = 'Language',
+}: LanguageSelectorProps): React.ReactElement {
+	const { currentLanguage, setCurrentLanguageHook } =
+		useContext(SettingsContext);
+
+	const isoToFull = useMemo(() => getLangISOKeyToLangFullNameMap(), []);
+	const fullToIso = useMemo(() => getLangFullNameToLangISOKeyMap(), []);
+
+	const languagesList = useMemo(() => {
+		const list: string[] = [];
+		for (const langISOKey of config.languages) {
+			const langFullName = isoToFull.get(langISOKey);
+			if (langFullName) {
+				list.push(langFullName);
+			}
+		}
+		return list;
+	}, [isoToFull]);
 
 	useEffect(() => {
-		const tmp: string[] = [];
-		const langISOKeyToLangFullNameMap = getLangISOKeyToLangFullNameMap();
-		config.languages.forEach((langISOKey) => {
-			const langFullName = langISOKeyToLangFullNameMap.get(langISOKey);
-			if (langFullName) {
-				tmp.push(langFullName);
-			}
-		});
-		setLanguagesList(tmp);
-		setCurrentLanguageHook(i18n_client.language);
-	}, [setCurrentLanguageHook]);
-
-	const onChangeLanguageHTMLSelectHandler = (
-		event: React.ChangeEvent<HTMLSelectElement>,
-	) => {
-		if (
-			event.currentTarget &&
-			getLangFullNameToLangISOKeyMap().has(event.currentTarget.value)
-		) {
-			const newLang =
-				getLangFullNameToLangISOKeyMap().get(event.currentTarget.value) ||
-				'English';
-			i18n_client.changeLanguage(newLang);
-			window.electron.ipcRenderer.invoke(IpcEvents.AppLanguageChanged, newLang);
+		if (i18n_client.language && i18n_client.language !== currentLanguage) {
+			setCurrentLanguageHook(i18n_client.language);
 		}
+	}, [currentLanguage, setCurrentLanguageHook]);
+
+	const handleChange = (event: React.ChangeEvent<HTMLSelectElement>): void => {
+		const selectedName = event.currentTarget.value;
+		const newLang = fullToIso.get(selectedName);
+		if (!newLang) return;
+		void i18n_client.changeLanguage(newLang);
+		setCurrentLanguageHook(newLang);
+		void window.electron.ipcRenderer.invoke(
+			IpcEvents.AppLanguageChanged,
+			newLang,
+		);
 	};
 
+	const activeValue =
+		isoToFull.get(currentLanguage) ||
+		isoToFull.get(i18n_client.language) ||
+		'English';
+
 	return (
-		<HTMLSelect
-			value={getLangISOKeyToLangFullNameMap().get(i18n_client.language)}
-			options={languagesList}
-			onChange={onChangeLanguageHTMLSelectHandler}
-			style={{
-				borderRadius: '50px',
-				width: '120px',
-			}}
-		/>
+		<select
+			id={id}
+			aria-label={ariaLabel}
+			className="ce-select"
+			value={activeValue}
+			onChange={handleChange}
+		>
+			{languagesList.map((langName) => (
+				<option key={langName} value={langName}>
+					{langName}
+				</option>
+			))}
+		</select>
 	);
 }

@@ -1,18 +1,10 @@
-import { useEffect, useState } from 'react';
-import {
-	Button,
-	Classes,
-	Dialog,
-	Divider,
-	H2,
-	H3,
-	HTMLSelect,
-	Icon,
-} from '@blueprintjs/core';
-import { Col, Row } from 'react-flexbox-grid';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18nInstance from '../../config/i18n';
-import './index.css';
+import Aurora from '../../ui/Aurora';
+import Icon from '../../ui/Icon';
+import { AVAILABLE_LANGUAGES } from '../../ui/theme';
 
 interface PrivacyConsentDialogProps {
 	isOpen: boolean;
@@ -20,247 +12,202 @@ interface PrivacyConsentDialogProps {
 	onOptOut: () => void;
 }
 
-const AVAILABLE_LANGUAGES = [
-	{ code: 'en', name: 'English' },
-	{ code: 'es', name: 'Español' },
-	{ code: 'de', name: 'Deutsch' },
-	{ code: 'fr', name: 'Français' },
-	{ code: 'ko', name: '한국어' },
-	{ code: 'fi', name: 'Suomi' },
-	{ code: 'it', name: 'Italiano' },
-	{ code: 'da', name: 'Dansk' },
-	{ code: 'sv', name: 'Svenska' },
-	{ code: 'nl', name: 'Nederlands' },
-	{ code: 'ua', name: 'Українська' },
-	{ code: 'ru', name: 'Русский' },
-	{ code: 'zh_CN', name: '简体中文' },
-	{ code: 'zh_TW', name: '繁體中文' },
-	{ code: 'ja', name: '日本語' },
-];
-
-function TranslatedContent() {
-	const { t } = useTranslation();
-
-	return (
-		<>
-			<H2 style={{ marginBottom: '16px' }}>{t('Analytics Reference')}</H2>
-			<p style={{ marginBottom: '16px' }}>
-				{t(
-					'This app uses Google Analytics (a free service by Google) to anonymously track basic usage data. This helps us understand how people use the app so we can improve it for everyone.',
-				)}
-			</p>
-
-			<H2 style={{ marginBottom: '16px', marginTop: '24px' }}>
-				{t('What we collect:')}
-			</H2>
-			<ul style={{ marginBottom: '16px', paddingLeft: '20px' }}>
-				<li>{t('Page views (which screens you visit)')}</li>
-				<li>{t('Time spent on pages')}</li>
-				<li>{t('Basic device info (browser type, screen size)')}</li>
-				<li>
-					{t('Your IP address (anonymized — last part removed for privacy)')}
-				</li>
-			</ul>
-
-			<H2 style={{ marginBottom: '16px', marginTop: '24px' }}>
-				{t("What we DON'T collect:")}
-			</H2>
-			<ul style={{ marginBottom: '16px', paddingLeft: '20px' }}>
-				<li>{t('Personal info (names, emails, passwords)')}</li>
-				<li>{t('Exact location')}</li>
-				<li>{t('Any files or content you interact with')}</li>
-			</ul>
-
-			<H2 style={{ marginBottom: '16px', marginTop: '24px' }}>
-				{t('Why anonymous?')}
-			</H2>
-			<p style={{ marginBottom: '16px' }}>
-				{t(
-					'Your IP is automatically shortened, and no one can identify you personally from this data.',
-				)}
-			</p>
-
-			<H2 style={{ marginBottom: '16px', marginTop: '24px' }}>
-				{t('Your options:')}
-			</H2>
-			<p style={{ marginBottom: '16px' }}>
-				<strong>{t('Continue:')}</strong>{' '}
-				{t("We'll track anonymized usage to help improve the app.")}
-			</p>
-			<p style={{ marginBottom: '16px' }}>
-				<strong>{t('Opt out:')}</strong>{' '}
-				{t(
-					"Click the Deny button below to disable tracking. (We'll respect this choice, but you might miss out on future improvements based on collective feedback.)",
-				)}
-			</p>
-
-			<p style={{ marginBottom: '24px', fontSize: '14px', color: '#5C7080' }}>
-				{t('Data goes to: Google Analytics. See')}{' '}
-				<a
-					href="https://policies.google.com/privacy"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{t('their privacy policy')}
-				</a>
-				.
-			</p>
-		</>
-	);
-}
-
-function TranslatedButtons({
+const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
+	isOpen,
 	onAccept,
 	onOptOut,
-}: {
-	onAccept: () => void;
-	onOptOut: () => void;
-}) {
-	const { t } = useTranslation();
-
-	return (
-		<Row center="xs" style={{ padding: '20px', gap: '16px' }}>
-			<Col xs={12} sm={7} className="allow-button-col">
-				<Button
-					intent="success"
-					large
-					fill
-					className="allow-analytics-button"
-					style={{
-						height: '60px',
-						fontSize: '18px',
-						fontWeight: '600',
-					}}
-					onClick={onAccept}
-				>
-					{t('Allow')}
-				</Button>
-			</Col>
-			<Col xs={12} sm={5} className="disagree-button-col">
-				<Button
-					minimal
-					className="disagree-analytics-button"
-					style={{
-						fontSize: '12px',
-					}}
-					onClick={onOptOut}
-				>
-					{t('Deny')}
-				</Button>
-			</Col>
-		</Row>
-	);
-}
-
-function PrivacyConsentDialog(props: PrivacyConsentDialogProps) {
+}) => {
 	const { t, i18n } = useTranslation();
-	const { isOpen, onAccept, onOptOut } = props;
 	const [currentLanguage, setCurrentLanguage] = useState(i18n.language || 'en');
-	const [forceUpdate, setForceUpdate] = useState(0);
+	const [isLangOpen, setIsLangOpen] = useState(false);
+	const [isWhyOpen, setIsWhyOpen] = useState(false);
+	const langMenuRef = useRef<HTMLDivElement | null>(null);
 
 	useEffect(() => {
-		const updateLanguage = () => {
-			const newLang = i18nInstance.language || 'en';
-			setCurrentLanguage(newLang);
-			setForceUpdate((prev) => prev + 1);
+		const handleLanguageChanged = (): void => {
+			setCurrentLanguage(i18nInstance.language || 'en');
 		};
-
-		const handleLanguageChanged = () => {
-			updateLanguage();
-		};
-
 		i18nInstance.on('languageChanged', handleLanguageChanged);
 		i18nInstance.on('loaded', handleLanguageChanged);
-
 		return () => {
 			i18nInstance.off('languageChanged', handleLanguageChanged);
 			i18nInstance.off('loaded', handleLanguageChanged);
 		};
 	}, []);
 
-	const handleLanguageChange = (
-		event: React.ChangeEvent<HTMLSelectElement>,
-	) => {
-		const newLang = event.target.value;
+	useEffect(() => {
+		if (!isLangOpen) return;
+		const onMouseDown = (event: MouseEvent): void => {
+			if (
+				langMenuRef.current &&
+				!langMenuRef.current.contains(event.target as Node)
+			) {
+				setIsLangOpen(false);
+			}
+		};
+		document.addEventListener('mousedown', onMouseDown);
+		return () => document.removeEventListener('mousedown', onMouseDown);
+	}, [isLangOpen]);
+
+	if (!isOpen) return null;
+
+	const activeLangName =
+		AVAILABLE_LANGUAGES.find((l) => l.code === currentLanguage)?.name ||
+		'English';
+
+	const handleSelectLang = (code: string): void => {
+		setIsLangOpen(false);
 		i18nInstance
-			.changeLanguage(newLang)
+			.changeLanguage(code)
 			.then(() => {
-				setCurrentLanguage(newLang);
-				setForceUpdate((prev) => prev + 1);
+				setCurrentLanguage(code);
 			})
 			.catch((err) => {
 				console.error('Error changing language:', err);
 			});
 	};
 
-	const langKey = `${currentLanguage}-${forceUpdate}`;
-
 	return (
-		<Dialog
-			className="privacy-consent-dialog"
-			autoFocus
-			canEscapeKeyClose={false}
-			canOutsideClickClose={false}
-			enforceFocus
-			isOpen={isOpen}
-			style={{
-				width: '90%',
-				maxWidth: '800px',
-				display: 'flex',
-				flexDirection: 'column',
-				maxHeight: '90vh',
-			}}
-			backdropClassName="privacy-consent-dialog-backdrop"
-		>
-			<Row
-				style={{
-					padding: '20px 20px 16px 20px',
-					flexShrink: 0,
-					alignItems: 'center',
-				}}
-			>
-				<Col xs={6}>
-					<div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-						<Icon icon="translate" style={{ color: '#5C7080' }} />
-						<HTMLSelect
-							value={currentLanguage}
-							onChange={handleLanguageChange}
-							options={AVAILABLE_LANGUAGES.map((lang) => ({
-								value: lang.code,
-								label: lang.name,
-							}))}
-							minimal
-							style={{ minWidth: '120px' }}
-						/>
-					</div>
-				</Col>
-				<Col xs={6}>
-					<H3
-						key={langKey}
-						className={Classes.TEXT_MUTED}
-						style={{ textAlign: 'right', margin: 0 }}
-					>
-						{t('Privacy Notice: Analytics in Deskreen CE Viewer')}
-					</H3>
-				</Col>
-			</Row>
-			<Divider style={{ flexShrink: 0 }} />
+		<div className="vw-lobby">
+			<Aurora />
 			<div
-				className={Classes.DIALOG_BODY}
-				style={{ padding: '20px', overflowY: 'auto', flex: '1 1 auto' }}
+				className="vw-ov privacy-consent-dialog-backdrop"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="privacy-consent-title"
 			>
-				<TranslatedContent key={langKey} />
+				<div className="vw-dlg is-consent privacy-consent-dialog">
+					<div className="vw-dlg-top">
+						<span className="vw-ic pri" aria-hidden="true">
+							<Icon name="shield-check" size={24} />
+						</span>
+
+						<div ref={langMenuRef} style={{ position: 'relative' }}>
+							<button
+								type="button"
+								className="vw-hb"
+								aria-expanded={isLangOpen}
+								onClick={() => setIsLangOpen((prev) => !prev)}
+							>
+								<Icon name="language" size={18} />
+								<span>{activeLangName}</span>
+								<Icon name="chevron-down" size={16} />
+							</button>
+
+							{isLangOpen ? (
+								<div className="vw-langs" role="menu">
+									{AVAILABLE_LANGUAGES.map((lang) => (
+										<button
+											key={lang.code}
+											type="button"
+											role="menuitemradio"
+											aria-checked={currentLanguage === lang.code}
+											className={currentLanguage === lang.code ? 'on' : ''}
+											onClick={() => handleSelectLang(lang.code)}
+										>
+											<span>{lang.name}</span>
+											<Icon name="check" size={16} />
+										</button>
+									))}
+								</div>
+							) : null}
+						</div>
+					</div>
+
+					<h2 id="privacy-consent-title">
+						{t('Privacy Notice: Analytics in Deskreen CE Viewer')}
+					</h2>
+
+					<p className="vw-p">
+						{t(
+							'This app uses Google Analytics (a free service by Google) to anonymously track basic usage data. This helps us understand how people use the app so we can improve it for everyone.',
+						)}
+					</p>
+
+					<div className="vw-data">
+						<div className="y">
+							<b>
+								<Icon name="info-circle" size={17} />
+								<span>{t('What we collect:')}</span>
+							</b>
+							<ul>
+								<li>{t('Page views (which screens you visit)')}</li>
+								<li>{t('Time spent on pages')}</li>
+								<li>{t('Basic device info (browser type, screen size)')}</li>
+								<li>
+									{t(
+										'Your IP address (anonymized — last part removed for privacy)',
+									)}
+								</li>
+							</ul>
+						</div>
+
+						<div className="n">
+							<b>
+								<Icon name="shield-check" size={17} />
+								<span>{t("What we DON'T collect:")}</span>
+							</b>
+							<ul>
+								<li>{t('Personal info (names, emails, passwords)')}</li>
+								<li>{t('Exact location')}</li>
+								<li>{t('Any files or content you interact with')}</li>
+							</ul>
+						</div>
+					</div>
+
+					<div>
+						<button
+							type="button"
+							className="vw-fold"
+							aria-expanded={isWhyOpen}
+							onClick={() => setIsWhyOpen((prev) => !prev)}
+						>
+							<span>{t('Why anonymous?')}</span>
+							<Icon name="chevron-down" size={18} />
+						</button>
+						{isWhyOpen ? (
+							<div className="vw-why">
+								<p>
+									{t(
+										'Your IP is automatically shortened, and no one can identify you personally from this data.',
+									)}
+								</p>
+								<p>
+									{t('Data goes to: Google Analytics. See')}{' '}
+									<a
+										href="https://policies.google.com/privacy"
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										<span>{t('their privacy policy')}</span>
+										<Icon name="external-link" size={14} />
+									</a>
+								</p>
+							</div>
+						) : null}
+					</div>
+
+					<div className="vw-answer privacy-consent-buttons-container">
+						<button
+							type="button"
+							className="vw-btn pri allow-analytics-button"
+							onClick={onAccept}
+							autoFocus
+						>
+							{t('Allow')}
+						</button>
+						<button
+							type="button"
+							className="vw-deny-link disagree-analytics-button"
+							onClick={onOptOut}
+						>
+							{t('Deny')}
+						</button>
+					</div>
+				</div>
 			</div>
-			<Divider style={{ flexShrink: 0 }} />
-			<div className="privacy-consent-buttons-container">
-				<TranslatedButtons
-					key={langKey}
-					onAccept={onAccept}
-					onOptOut={onOptOut}
-				/>
-			</div>
-		</Dialog>
+		</div>
 	);
-}
+};
 
 export default PrivacyConsentDialog;

@@ -1,8 +1,9 @@
 import type React from 'react';
 import { useCallback } from 'react';
-import { Button, Callout, Dialog, Intent, Text } from '@blueprintjs/core';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { IpcEvents } from '../../../common/IpcEvents.enum';
+import Icon from '@renderer/ui/Icon';
 
 interface ScreenRecordingPermissionModalProps {
 	isOpen: boolean;
@@ -11,9 +12,9 @@ interface ScreenRecordingPermissionModalProps {
 const MACOS_SCREEN_RECORDING_SETTINGS_URL =
 	'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
 
-const ScreenRecordingPermissionModal: React.FC<ScreenRecordingPermissionModalProps> = ({
-	isOpen,
-}) => {
+const ScreenRecordingPermissionModal: React.FC<
+	ScreenRecordingPermissionModalProps
+> = ({ isOpen }) => {
 	const { t } = useTranslation();
 
 	const handleOpenSettings = useCallback(() => {
@@ -27,47 +28,62 @@ const ScreenRecordingPermissionModal: React.FC<ScreenRecordingPermissionModalPro
 		void window.electron.ipcRenderer.invoke(IpcEvents.RelaunchApp);
 	}, []);
 
-	return (
-		<Dialog
-			isOpen={isOpen}
-			onClose={() => {}}
-			title={t('screen-recording-permission-required')}
-			icon='warning-sign'
-			isCloseButtonShown={false}
-			canEscapeKeyClose={false}
-			canOutsideClickClose={false}
-			enforceFocus
-			autoFocus
-			usePortal={true}
-			style={{ zIndex: 10002, borderRadius: '8px' }}
+	if (!isOpen) return null;
+
+	return createPortal(
+		<div
+			className="ce-dialog-backdrop"
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="screen-recording-perm-title"
+			style={{ zIndex: 10002 }}
 		>
-			<div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-				<Text>{t('screen-recording-permission-message')}</Text>
-				<Callout intent={Intent.WARNING}>
-					{t('screen-recording-permission-restart-reminder')}
-				</Callout>
-				<div
-					style={{
-						display: 'flex',
-						justifyContent: 'flex-end',
-						gap: '10px',
-					}}
-				>
-					<Button
-						intent={Intent.PRIMARY}
-						onClick={handleOpenSettings}
-						text={t('screen-recording-permission-open-settings')}
-						style={{ borderRadius: '9999px' }}
-					/>
-					<Button
-						intent={Intent.SUCCESS}
+			<div className="ce-dialog-panel dk-dialog--warn">
+				<div className="dk-dialog__header">
+					<span className="dk-dialog__icon" aria-hidden="true">
+						<Icon name="alert-triangle" size={24} />
+					</span>
+					<div className="dk-dialog__heading">
+						<h2 id="screen-recording-perm-title" className="dk-dialog__title">
+							{t('screen-recording-permission-required')}
+						</h2>
+						<p className="dk-dialog__text">
+							{t('screen-recording-permission-message')}
+						</p>
+					</div>
+				</div>
+
+				<div className="dk-dialog__body">
+					<div className="dk-banner dk-banner--warn" role="note">
+						<Icon name="info-circle" size={18} />
+						<span className="dk-banner__text">
+							{t('screen-recording-permission-restart-reminder')}
+						</span>
+					</div>
+				</div>
+
+				<div className="dk-dialog__actions">
+					<button
+						type="button"
+						className="dk-button dk-button--secondary"
 						onClick={handleRestartApp}
-						text={t('screen-recording-permission-restart-app')}
-						style={{ borderRadius: '9999px' }}
-					/>
+					>
+						<Icon name="refresh" size={18} />
+						<span>{t('screen-recording-permission-restart-app')}</span>
+					</button>
+					<button
+						type="button"
+						className="dk-button dk-button--primary"
+						onClick={handleOpenSettings}
+						autoFocus
+					>
+						<Icon name="settings" size={18} />
+						<span>{t('screen-recording-permission-open-settings')}</span>
+					</button>
 				</div>
 			</div>
-		</Dialog>
+		</div>,
+		document.body,
 	);
 };
 

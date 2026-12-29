@@ -1,0 +1,144 @@
+/* Buttons: primary (one per view), secondary, tertiary, danger; xs 30, sm 34, md 40, lg 46; icon-only. */
+.dk-button {
+	position: relative;
+	display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8);
+	min-height: 40px; height: auto; padding: 10px 18px;
+	border: 1px solid transparent; border-radius: var(--radius-12);
+	font-size: var(--fs-body); font-weight: 700; line-height: 1.25;
+	white-space: nowrap; text-decoration: none;
+	transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), box-shadow var(--dur-base), transform var(--dur-fast);
+}
+.dk-button > svg, .dk-button > .dk-icon { flex: none; }
+.dk-button--xs { min-height: 30px; padding: 6px 12px; border-radius: var(--radius-9); font-size: var(--fs-caption); line-height: 1.2; gap: var(--space-6); }
+.dk-button--sm { min-height: 34px; padding: 7px 14px; border-radius: var(--radius-9); font-size: var(--fs-small); line-height: 1.2; gap: var(--space-6); }
+.dk-button--lg { min-height: 46px; padding: 12px 22px; font-size: var(--fs-strong); line-height: 1.25; }
+.dk-button--icon { width: 40px; height: 40px; min-height: 40px; padding: 0; }
+.dk-button--icon.dk-button--xs { width: 30px; height: 30px; min-height: 30px; padding: 0; }
+.dk-button--icon.dk-button--sm { width: 34px; height: 34px; min-height: 34px; padding: 0; }
+.dk-button--icon.dk-button--lg { width: 46px; height: 46px; min-height: 46px; padding: 0; }
+.dk-button__label { overflow: hidden; text-overflow: ellipsis; }
+
+.dk-button--primary {
+	background: linear-gradient(180deg, var(--pri-top), var(--pri-bot));
+	border-color: rgba(var(--pri-hi-rgb), .7);
+	color: var(--on-pri);
+	text-shadow: 0 1px 1px var(--pri-ink-shadow);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 -1px 0 rgba(0, 0, 0, .14), 0 1px 2px var(--btn-shadow), 0 6px 18px rgba(var(--pri-rgb), var(--pri-glow));
+}
+.dk-button--primary:hover {
+	background: linear-gradient(180deg, var(--pri-hov-top), var(--pri-hov-bot));
+	transform: translateY(-1px);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 2px 4px var(--btn-shadow), 0 10px 26px rgba(var(--pri-rgb), calc(var(--pri-glow) + .2));
+}
+.dk-button--primary:active {
+	background: linear-gradient(180deg, var(--pri-bot), var(--pri-press));
+	transform: scale(.98);
+	box-shadow: inset 0 2px 5px var(--pri-press-shadow), 0 1px 2px var(--btn-shadow);
+}
+
+.dk-button--secondary { background: rgba(var(--pri-rgb), .13); border-color: rgba(var(--pri-rgb), .5); color: var(--pri-text); }
+.dk-button--secondary:hover { background: rgba(var(--pri-rgb), .22); border-color: rgba(var(--pri-hi-rgb), .85); color: var(--pri-strong); }
+.dk-button--secondary:active { background: rgba(var(--pri-rgb), .2); border-color: var(--pri); color: var(--pri-strong); transform: scale(.98); box-shadow: inset 0 1px 3px rgba(var(--pri-rgb), .28); }
+
+.dk-button--tertiary { background: var(--t-bg); border-color: var(--t-border); color: var(--t-text); }
+.dk-button--tertiary:hover { background: rgba(var(--pri-rgb), .12); border-color: rgba(var(--pri-rgb), .5); color: var(--pri-text); }
+.dk-button--tertiary:active { background: rgba(var(--pri-rgb), .18); border-color: rgba(var(--pri-rgb), .6); color: var(--pri-text); transform: scale(.98); box-shadow: inset 0 1px 3px rgba(var(--pri-rgb), .2); }
+
+.dk-button--danger { background: rgba(var(--err-rgb), .13); border-color: rgba(var(--err-rgb), .55); color: var(--err-text); }
+.dk-button--danger:hover { background: var(--err); border-color: var(--err); color: var(--on-err); box-shadow: 0 6px 18px rgba(var(--err-rgb), .4); }
+.dk-button--danger:active { background: var(--err); color: var(--on-err); transform: scale(.98); box-shadow: inset 0 2px 5px var(--err-press-shadow); }
+.dk-button--danger:focus-visible { outline-color: var(--err); }
+
+/* Disabled keeps its size and place; it never hides. */
+.dk-button:is(:disabled, [aria-disabled="true"]) {
+	background: transparent; border-color: var(--dis-border); color: var(--dis-text);
+	box-shadow: none; text-shadow: none; transform: none;
+}
+.dk-button--primary:is(:disabled, [aria-disabled="true"]) { background: var(--dis-bg); }
+
+/* Busy: the label stays for width, a spinner sits on top. */
+.dk-button.is-busy { color: transparent !important; text-shadow: none; pointer-events: none; }
+.dk-button.is-busy::after {
+	content: ""; position: absolute; inset: 0; margin: auto;
+	width: 16px; height: 16px; border-radius: 50%;
+	border: 2px solid var(--text-2); border-right-color: transparent;
+	animation: dk-spin .8s linear infinite;
+}
+.dk-button--primary.is-busy::after { border-color: var(--on-pri); border-right-color: transparent; }
+
+/* Header icon buttons (44 px) with a count badge; the bell rings when a toast arrives or leaves. */
+.dk-header-button {
+	position: relative; flex: none;
+	display: grid; place-items: center;
+	width: var(--header-control-h); height: var(--header-control-h);
+	border: 1px solid var(--hdr-btn-border); border-radius: var(--radius-12);
+	background: var(--hdr-btn-bg); color: var(--text-1);
+	transition: background var(--dur-base), border-color var(--dur-base), color var(--dur-base), box-shadow var(--dur-base);
+}
+.dk-header-button:hover { background: var(--hdr-btn-hover); border-color: rgba(var(--pri-rgb), .55); color: var(--pri-text); box-shadow: 0 0 0 3px rgba(var(--pri-rgb), .12); }
+.dk-header-button.is-open, .dk-header-button[aria-expanded="true"] { background: rgba(var(--pri-rgb), .16); border-color: var(--pri); color: var(--pri-text); box-shadow: 0 0 0 3px rgba(var(--pri-rgb), .16); }
+.dk-header-button.is-ringing .dk-icon { transform-origin: 50% 3px; animation: dk-ring var(--dur-ring) var(--ease-ring); }
+
+.dk-count {
+	position: absolute; top: -5px; right: -5px;
+	min-width: 18px; height: 18px; padding: 0 5px;
+	border: 2px solid var(--app-bg); border-radius: 9px;
+	background: var(--info); color: var(--text-on-accent);
+	font-family: var(--font-num); font-size: var(--fs-tiny); font-weight: 700; line-height: 14px;
+	font-variant-numeric: tabular-nums; text-align: center;
+	pointer-events: none;
+}
+.dk-count--pri { background: var(--pri); }
+.dk-count--err { background: var(--err); }
+.dk-count--info { background: var(--info); }
+
+/* Small square icon button for rows and toolbars. */
+.dk-icon-button {
+	display: grid; place-items: center; flex: none;
+	width: var(--hit-min); height: var(--hit-min);
+	border: 0; border-radius: var(--radius-9);
+	background: transparent; color: var(--text-3);
+	transition: background var(--dur-fast), color var(--dur-fast);
+}
+.dk-icon-button:hover { background: var(--nav-hover); color: var(--text); }
+
+/* Upgrade buttons in the sidebar footer: Pro (gradient with a slow shine) and Teams (gradient border). */
+.dk-upgrade {
+	position: relative; overflow: hidden;
+	display: flex; align-items: center; gap: var(--space-10);
+	width: 100%; min-height: 46px; height: auto; padding: 9px var(--space-14);
+	border-radius: var(--radius-12);
+	font-size: var(--fs-strong); font-weight: 700; line-height: 1.2; text-align: left;
+	transition: transform var(--dur-fast), box-shadow var(--dur-ui), filter var(--dur-ui);
+}
+.dk-upgrade__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dk-upgrade__tag { flex: none; padding: 4px 9px; border-radius: var(--radius-pill); font-size: var(--fs-micro); font-style: normal; font-weight: 700; line-height: 1; }
+.dk-upgrade:hover { transform: translateY(-1px); }
+.dk-upgrade:active { transform: scale(.98); }
+
+.dk-upgrade--pro {
+	border: 1px solid var(--upg-border);
+	background: linear-gradient(120deg, var(--upg-1), var(--upg-2) 55%, var(--upg-3));
+	color: var(--text-on-accent);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 22px rgba(var(--upg-glow), .45);
+}
+.dk-upgrade--pro .dk-upgrade__tag { background: rgba(255, 255, 255, .2); }
+.dk-upgrade--pro::after {
+	content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
+	background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .35), transparent);
+	transform: skewX(-18deg);
+	animation: dk-upgrade-shine 4.5s ease-in-out infinite;
+	pointer-events: none;
+}
+@keyframes dk-upgrade-shine { 0%, 55% { left: -60%; } 85%, 100% { left: 130%; } }
+
+.dk-upgrade--teams {
+	border: 1.5px solid transparent;
+	background: linear-gradient(var(--surface-solid), var(--surface-solid)) padding-box, linear-gradient(120deg, var(--upg-1), var(--upg-3) 50%, var(--upg-teams)) border-box;
+	color: var(--text);
+}
+.dk-upgrade--teams .dk-icon { color: var(--upg-teams); }
+.dk-upgrade--teams .dk-upgrade__tag { background: rgba(var(--info-rgb), .14); color: var(--info-text); }
+
+[data-collapsed="true"] .dk-upgrade { justify-content: center; height: var(--header-control-h); padding: 0; }
+[data-collapsed="true"] .dk-upgrade :is(.dk-upgrade__label, .dk-upgrade__tag) { display: none; }

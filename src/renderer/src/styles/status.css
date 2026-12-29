@@ -1,0 +1,73 @@
+/* Status: pills, the header Stop control with its timer, banners, spinner, live dot. */
+.dk-pill {
+	display: inline-flex; align-items: center; gap: var(--space-6);
+	min-height: 28px; height: auto; padding: 5px 12px;
+	border-radius: var(--radius-pill);
+	background: var(--seg-bg); color: var(--text-2);
+	font-size: var(--fs-caption); line-height: 1.2; white-space: nowrap;
+}
+.dk-pill__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.dk-pill--live { background: rgba(var(--info-rgb), .12); color: var(--info-text); }
+.dk-pill--live .dk-pill__dot { background: var(--info); animation: dk-breathe 1.6s ease-in-out infinite; }
+.dk-pill--ok { background: rgba(var(--succ-rgb), .12); color: var(--succ-text); }
+.dk-pill--ok .dk-pill__dot { background: var(--succ); }
+.dk-pill--pri { background: rgba(var(--pri-rgb), .14); color: var(--pri-text); }
+.dk-pill--warn { background: rgba(var(--warn-rgb), .14); color: var(--warn-text); }
+.dk-pill--err { background: rgba(var(--err-rgb), .14); color: var(--err-text); }
+/* A pill that is a control (Windows "Remote control active: Stop"). */
+button.dk-pill { border: 1px solid transparent; }
+button.dk-pill--err:hover { border-color: rgba(var(--err-rgb), .55); }
+
+.dk-live-dot {
+	position: absolute; top: -3px; right: -3px;
+	width: 10px; height: 10px; border-radius: 50%;
+	background: var(--info); box-shadow: 0 0 0 2px var(--popover);
+	animation: dk-breathe 1.6s ease-in-out infinite;
+}
+
+/* Stop: red square, label, and a running timer (tabular digits). */
+.dk-stop {
+	display: inline-flex; align-items: center; gap: var(--space-10); flex: none;
+	height: var(--header-control-h); padding: 0 var(--space-8) 0 var(--space-8);
+	border: 1px solid rgba(var(--err-rgb), .45); border-radius: var(--radius-12);
+	background: var(--stop-bg); color: var(--stop-text);
+	font-size: var(--fs-small); font-weight: 700;
+	transition: background var(--dur-base), border-color var(--dur-base);
+}
+.dk-stop:hover { background: var(--stop-hover); border-color: rgba(var(--err-rgb), .7); }
+.dk-stop:focus-visible { outline-color: var(--err); }
+.dk-stop__icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-9); background: var(--err); color: var(--on-err); }
+.dk-stop__time { padding: 4px 8px; border-radius: var(--radius-7); background: rgba(var(--err-rgb), .12); font-size: var(--fs-caption); font-weight: 400; min-width: 52px; text-align: center; }
+.dk-stop:not(.has-time) .dk-stop__time { display: none; }
+
+/* Banners: inline, inside the content they are about. Error banners are alerts. */
+.dk-banner {
+	display: flex; align-items: center; gap: var(--space-12);
+	padding: var(--space-12) var(--space-16);
+	border: 1px solid; border-radius: var(--radius-12);
+	font-size: var(--fs-small);
+}
+.dk-banner > .dk-icon { flex: none; }
+.dk-banner__text { flex: 1; min-width: 0; line-height: 1.45; }
+.dk-banner__text strong { font-weight: 700; margin-right: var(--space-6); }
+.dk-banner__action {
+	flex: none; padding: var(--space-4) var(--space-8); margin: calc(var(--space-4) * -1) calc(var(--space-6) * -1) calc(var(--space-4) * -1) 0;
+	border: 0; border-radius: var(--radius-7); background: transparent; color: inherit;
+	font-size: var(--fs-caption); font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
+}
+.dk-banner__action:hover { background: rgba(var(--pri-rgb), .1); }
+.dk-banner--info { background: rgba(var(--info-rgb), .08); border-color: rgba(var(--info-rgb), .3); color: var(--info-text); }
+.dk-banner--ok { background: rgba(var(--succ-rgb), .08); border-color: rgba(var(--succ-rgb), .3); color: var(--succ-text); }
+.dk-banner--warn { background: rgba(var(--warn-rgb), .08); border-color: rgba(var(--warn-rgb), .3); color: var(--warn-text); }
+.dk-banner--err { background: rgba(var(--err-rgb), .08); border-color: rgba(var(--err-rgb), .3); color: var(--err-text); }
+
+.dk-spinner {
+	display: inline-block; flex: none;
+	width: var(--size, 20px); height: var(--size, 20px);
+	border-radius: 50%; border: 2px solid rgba(var(--pri-rgb), .25); border-top-color: var(--pri);
+	animation: dk-spin .8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+	/* A frozen spinner reads as broken: keep a slow, non-spinning pulse instead. */
+	.dk-spinner, .dk-button.is-busy::after { animation: dk-breathe 1.6s ease-in-out infinite !important; animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+}
