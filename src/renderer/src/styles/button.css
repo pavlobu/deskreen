@@ -140,5 +140,5 @@
 .dk-upgrade--teams .dk-icon { color: var(--upg-teams); }
 .dk-upgrade--teams .dk-upgrade__tag { background: rgba(var(--info-rgb), .14); color: var(--info-text); }
 
-[data-collapsed="true"] .dk-upgrade { justify-content: center; height: var(--header-control-h); padding: 0; }
-[data-collapsed="true"] .dk-upgrade :is(.dk-upgrade__label, .dk-upgrade__tag) { display: none; }
+:is([data-collapsed="true"], .dk-app.is-narrow) .dk-upgrade { justify-content: center; height: var(--header-control-h); padding: 0; }
+:is([data-collapsed="true"], .dk-app.is-narrow) .dk-upgrade :is(.dk-upgrade__label, .dk-upgrade__tag) { display: none; }

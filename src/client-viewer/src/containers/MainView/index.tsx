@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import screenfull from 'screenfull';
-import ErrorDialog from '../../components/ErrorDialog';
 import {
 	ErrorMessage,
 	type ErrorMessageType,
@@ -77,9 +76,18 @@ function MainView() {
 
 	useEffect(handleSetVideoQuality(videoQuality, peer), [videoQuality, peer]);
 
+	const isHostReached = Boolean(myDeviceDetails.myIP);
+
 	useEffect(handleNoConnectionTimeout(myDeviceDetails, setIsErrorDialogOpen), [
 		myDeviceDetails,
 	]);
+
+	// A host that answers after the timeout ends the "does not answer" screen.
+	useEffect(() => {
+		if (isHostReached && dialogErrorMessage === ErrorMessage.UNKNOWN_ERROR) {
+			setIsErrorDialogOpen(false);
+		}
+	}, [isHostReached, dialogErrorMessage]);
 
 	useEffect(
 		handleCreatePeerConnection({
@@ -122,39 +130,34 @@ function MainView() {
 	});
 
 	const isStreaming = url !== null;
+	const problem = isErrorDialogOpen ? dialogErrorMessage : null;
+	const isLobby = !isStreaming || problem !== null;
 
 	return (
 		<>
-			{!isStreaming ? (
+			{isLobby ? (
 				<ConnectionPrompts
 					myDeviceDetails={myDeviceDetails}
 					isShownTextPrompt={isShownTextPrompt}
 					promptStep={promptStep}
-					errorMessage={dialogErrorMessage}
-					isErrorOpen={isErrorDialogOpen}
-					onRetry={() => window.location.reload()}
+					errorMessage={problem}
+					isErrorOpen={problem !== null}
 				/>
 			) : null}
 
-			<PlayerView
-				streamUrl={url}
-				screenSharingSourceType={screenSharingSourceType}
-				setIsWithControls={setIsWithControls}
-				isWithControls={isWithControls}
-				handlePlayPause={handlePlayPause}
-				isPlaying={playing}
-				setPlaying={setPlaying}
-				setVideoQuality={setVideoQuality}
-				videoQuality={videoQuality}
-				myDeviceDetails={myDeviceDetails}
-				peer={peer}
-			/>
-
-			{isStreaming ? (
-				<ErrorDialog
-					errorMessage={dialogErrorMessage}
-					isOpen={isErrorDialogOpen}
-					setIsOpen={setIsErrorDialogOpen}
+			{!isLobby ? (
+				<PlayerView
+					streamUrl={url}
+					screenSharingSourceType={screenSharingSourceType}
+					setIsWithControls={setIsWithControls}
+					isWithControls={isWithControls}
+					handlePlayPause={handlePlayPause}
+					isPlaying={playing}
+					setPlaying={setPlaying}
+					setVideoQuality={setVideoQuality}
+					videoQuality={videoQuality}
+					myDeviceDetails={myDeviceDetails}
+					peer={peer}
 				/>
 			) : null}
 		</>

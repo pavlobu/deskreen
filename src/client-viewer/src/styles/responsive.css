@@ -93,8 +93,19 @@
 		height: 86px;
 		border-radius: 11px;
 	}
+	.vw-lk-me.is-tablet .vw-lk-scr {
+		width: 106px;
+		height: 78px;
+		border-radius: 9px;
+	}
+	.vw-lk-me.is-laptop .vw-lk-scr {
+		width: 108px;
+		height: 70px;
+		border-radius: 8px 8px 3px 3px;
+	}
 	.vw-lk-line {
 		width: 76px;
+		margin-bottom: 23px;
 	}
 	.vw-lk-dlg {
 		width: 96px;
@@ -560,6 +571,19 @@
 		width: 40px;
 		height: 75px;
 		border-radius: 10px;
+	}
+	.vw-lk-me.is-tablet .vw-lk-scr {
+		width: 94px;
+		height: 68px;
+		border-radius: 8px;
+	}
+	.vw-lk-me.is-laptop .vw-lk-scr {
+		width: 96px;
+		height: 62px;
+		border-radius: 7px 7px 3px 3px;
+	}
+	.vw-lk-line {
+		margin-bottom: 21px;
 	}
 	.vw-lk-n {
 		gap: 7px;

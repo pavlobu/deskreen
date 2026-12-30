@@ -1,5 +1,5 @@
-// @ts-ignore
-import { UAParser } from 'ua-parser-js';
+import type { UAParser } from 'ua-parser-js';
+import { isIPadDevice } from './videoDeviceCompatibility';
 
 export function getOSFromUAParser(uaParser: UAParser) {
 	const osFromUAParser = uaParser.getResult().os;
@@ -11,10 +11,16 @@ export function getOSFromUAParser(uaParser: UAParser) {
 
 export function getDeviceTypeFromUAParser(uaParser: UAParser) {
 	const deviceTypeFromUAParser = uaParser.getResult().device;
-
-	return deviceTypeFromUAParser.type
-		? deviceTypeFromUAParser.type.toString()
-		: 'computer';
+	if (deviceTypeFromUAParser.type) {
+		return deviceTypeFromUAParser.type.toString();
+	}
+	const ua = uaParser.getUA();
+	const useLiveNavigator =
+		typeof navigator !== 'undefined' && navigator.userAgent === ua;
+	if (isIPadDevice(useLiveNavigator ? undefined : { userAgent: ua })) {
+		return 'tablet';
+	}
+	return 'computer';
 }
 
 export function getBrowserFromUAParser(uaParser: UAParser) {

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18nInstance from '../../config/i18n';
 import {
@@ -16,6 +16,7 @@ import MyDeviceInfoCard from '../MyDeviceInfoCard';
 import Logo from '../../ui/Logo';
 import Icon from '../../ui/Icon';
 import Switch from '../../ui/Switch';
+import { DEVICE_ICON, getViewerDeviceKind } from '../../ui/deviceKind';
 import { AVAILABLE_LANGUAGES } from '../../ui/theme';
 import { showViewerToast } from '../../ui/toastStore';
 
@@ -65,6 +66,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 	const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
 	const [isDeviceInfoOpen, setIsDeviceInfoOpen] = useState(false);
 	const [isLangModalOpen, setIsLangModalOpen] = useState(false);
+	const deviceIcon = useMemo(() => DEVICE_ICON[getViewerDeviceKind()], []);
 
 	useEffect(() => {
 		return subscribeToPlayerFullscreenChange(setIsFullscreen);
@@ -98,8 +100,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 		return () => window.removeEventListener('keydown', onKeyDown);
 	}, [openPanel, isLangModalOpen, isDeviceInfoOpen, isPrivacyOpen]);
 
-	const isWindowShare =
-		screenSharingSourceType === ScreenSharingSource.WINDOW;
+	const isWindowShare = screenSharingSourceType === ScreenSharingSource.WINDOW;
 
 	const currentLang = i18n.language || 'en';
 	const activeLangName =
@@ -198,7 +199,9 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 						}}
 					>
 						<Icon name={isFullscreen ? 'minimize' : 'maximize'} size={21} />
-						<span>{isFullscreen ? t('vw-exit-fullscreen') : t('vw-fullscreen')}</span>
+						<span>
+							{isFullscreen ? t('vw-exit-fullscreen') : t('vw-fullscreen')}
+						</span>
 					</button>
 
 					<button
@@ -264,7 +267,9 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 
 					<div className="vw-panel-b">
 						<div className="vw-rows">
-							<div className={`vw-row is-open${isWindowShare ? ' is-dis' : ''}`}>
+							<div
+								className={`vw-row is-open${isWindowShare ? ' is-dis' : ''}`}
+							>
 								<button type="button" disabled={isWindowShare}>
 									<span>
 										{t('vw-quality')}
@@ -280,9 +285,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 											key={opt.value}
 											type="button"
 											disabled={isWindowShare}
-											className={
-												selectedVideoQuality === opt.value ? 'on' : ''
-											}
+											className={selectedVideoQuality === opt.value ? 'on' : ''}
 											onClick={() => handleQualityPick(opt.value)}
 										>
 											{selectedVideoQuality === opt.value ? (
@@ -323,7 +326,11 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 			) : null}
 
 			{openPanel === 'menu' ? (
-				<section className="vw-panel is-menu" role="menu" aria-label={t('vw-menu')}>
+				<section
+					className="vw-panel is-menu"
+					role="menu"
+					aria-label={t('vw-menu')}
+				>
 					<button
 						type="button"
 						className="vw-mi me"
@@ -334,7 +341,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 						}}
 					>
 						<span className="vw-ic pri" aria-hidden="true">
-							<Icon name="devices" size={20} />
+							<Icon name={deviceIcon} size={20} />
 						</span>
 						<span>
 							<b>{t('My Device Info')}</b>
@@ -413,7 +420,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 					<div className="vw-dlg">
 						<div className="vw-dlg-top">
 							<span className="vw-ic pri" aria-hidden="true">
-								<Icon name="devices" size={22} />
+								<Icon name={deviceIcon} size={22} />
 							</span>
 							<button
 								type="button"

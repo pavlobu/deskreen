@@ -73,6 +73,15 @@ import {
 	groupWindowsByApp,
 } from '../src/renderer/src/utils/windowAppGrouping.ts';
 import { scaleTextCss } from '../src/renderer/scaleTextPlugin.ts';
+const { getViewerDeviceKind } = await import(
+	'../src/client-viewer/src/ui/deviceKind.ts'
+);
+const { lobbyPage } = await import(
+	'../src/client-viewer/src/containers/ConnectionPrompts/lobbyPage.ts'
+);
+const { ErrorMessage } = await import(
+	'../src/client-viewer/src/components/ErrorDialog/ErrorMessageEnum.ts'
+);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -1788,5 +1797,267 @@ test('Built renderer CSS scales text via --text-scale and Appearance tab include
 	assert.ok(
 		ipcSrc.includes('setZoomFactor(clamped)'),
 		'SetInterfaceZoom must apply clamped Electron webContents.setZoomFactor',
+	);
+});
+
+test('getViewerDeviceKind detects real phone, tablet, and laptop devices independently of viewport width', (t) => {
+	installBrowserGlobals(t, {
+		window: { innerWidth: 400, innerHeight: 700 },
+	});
+
+	assert.equal(
+		getViewerDeviceKind({
+			userAgent:
+				'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+			platform: 'iPhone',
+			maxTouchPoints: 5,
+		}),
+		'phone',
+	);
+	assert.equal(
+		getViewerDeviceKind({
+			userAgent:
+				'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+			platform: 'Linux armv8l',
+			maxTouchPoints: 5,
+		}),
+		'phone',
+	);
+	assert.equal(
+		getViewerDeviceKind({
+			userAgent:
+				'Mozilla/5.0 (iPad; CPU OS 12_5_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1.2 Mobile/15E148 Safari/604.1',
+			platform: 'iPad',
+			maxTouchPoints: 5,
+		}),
+		'tablet',
+	);
+	assert.equal(
+		getViewerDeviceKind({
+			userAgent:
+				'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+			platform: 'MacIntel',
+			maxTouchPoints: 5,
+		}),
+		'tablet',
+	);
+	assert.equal(
+		getViewerDeviceKind({
+			userAgent:
+				'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/124.0.6367.88 Mobile/15E148 Safari/604.1',
+			platform: 'MacIntel',
+			maxTouchPoints: 5,
+		}),
+		'tablet',
+	);
+	assert.equal(
+		getViewerDeviceKind({
+			userAgent:
+				'Mozilla/5.0 (Linux; Android 13; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+			platform: 'Linux armv8l',
+			maxTouchPoints: 5,
+		}),
+		'tablet',
+	);
+	assert.equal(
+		getViewerDeviceKind({
+			userAgent:
+				'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
+			platform: 'Win32',
+			maxTouchPoints: 0,
+		}),
+		'laptop',
+		'Narrow desktop browser window must still report laptop, not phone',
+	);
+	assert.equal(
+		getViewerDeviceKind({
+			userAgent:
+				'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+			platform: 'MacIntel',
+			maxTouchPoints: 0,
+		}),
+		'laptop',
+	);
+});
+
+test('lobbyPage maps waiting-for-connection steps and connection-interrupted states like Deskreen Pro viewer', () => {
+	assert.equal(lobbyPage({ problem: null, step: 1, isReached: false }), 'open');
+	assert.equal(lobbyPage({ problem: null, step: 1, isReached: true }), 'ask');
+	assert.equal(lobbyPage({ problem: null, step: 2, isReached: true }), 'ok');
+	assert.equal(lobbyPage({ problem: null, step: 3, isReached: true }), 'pick');
+
+	assert.equal(
+		lobbyPage({
+			problem: ErrorMessage.DISCONNECTED,
+			step: 3,
+			isReached: true,
+		}),
+		'ended',
+	);
+	assert.equal(
+		lobbyPage({
+			problem: ErrorMessage.DENY_TO_CONNECT,
+			step: 1,
+			isReached: true,
+		}),
+		'denied',
+	);
+	assert.equal(
+		lobbyPage({
+			problem: ErrorMessage.NOT_ALLOWED,
+			step: 1,
+			isReached: false,
+		}),
+		'denied',
+	);
+	assert.equal(
+		lobbyPage({
+			problem: ErrorMessage.WEBRTC_ERROR,
+			step: 3,
+			isReached: true,
+		}),
+		'network',
+	);
+	assert.equal(
+		lobbyPage({
+			problem: ErrorMessage.UNKNOWN_ERROR,
+			step: 1,
+			isReached: false,
+		}),
+		'unknown',
+	);
+});
+
+test('ConnectionDrawing and ConnectionPrompts match Pro viewer device DOM, MiniScreen choices, and full-page disconnect flow', () => {
+	const drawingSrc = fs.readFileSync(
+		path.join(
+			repoRoot,
+			'src/client-viewer/src/containers/ConnectionPrompts/ConnectionDrawing.tsx',
+		),
+		'utf8',
+	);
+	assert.equal(
+		drawingSrc.includes('vw-lk-n vw-lk-host'),
+		false,
+		'.vw-lk-n and .vw-lk-host must be nested, never merged on one element',
+	);
+	assert.equal(
+		drawingSrc.includes('vw-lk-n vw-lk-me'),
+		false,
+		'.vw-lk-n and .vw-lk-me must be nested, never merged on one element',
+	);
+	assert.ok(drawingSrc.includes('<div className="vw-lk-host">'));
+	assert.ok(
+		drawingSrc.includes('className={`vw-lk-me is-${resolvedDeviceKind}`}'),
+	);
+	assert.ok(drawingSrc.includes('<div className="vw-lk-scr" />'));
+	assert.ok(drawingSrc.includes('<i className="vw-lk-base" />'));
+	assert.ok(drawingSrc.includes("t('vw-host-computer')"));
+	assert.ok(drawingSrc.includes("t('vw-this-device')"));
+	for (const kind of ['slides', 'web', 'desk', 'notes']) {
+		assert.ok(
+			drawingSrc.includes(`<MiniScreen kind="${kind}" />`),
+			`ConnectionDrawing choices screen must render MiniScreen ${kind}`,
+		);
+	}
+
+	const promptsSrc = fs.readFileSync(
+		path.join(
+			repoRoot,
+			'src/client-viewer/src/containers/ConnectionPrompts/index.tsx',
+		),
+		'utf8',
+	);
+	assert.ok(promptsSrc.includes("state: 'is-cut is-off'"));
+	assert.ok(promptsSrc.includes("screen: 'off'"));
+	assert.ok(promptsSrc.includes("icon: 'power'"));
+	assert.ok(promptsSrc.includes("state: 'is-ok is-pick'"));
+	assert.ok(promptsSrc.includes('<ConnectionDrawing'));
+
+	const mainViewSrc = fs.readFileSync(
+		path.join(repoRoot, 'src/client-viewer/src/containers/MainView/index.tsx'),
+		'utf8',
+	);
+	assert.ok(
+		mainViewSrc.includes('const isLobby = !isStreaming || problem !== null;'),
+		'MainView must render ConnectionPrompts for both waiting and interrupted/disconnected states',
+	);
+
+	const responsiveCss = fs.readFileSync(
+		path.join(repoRoot, 'src/client-viewer/src/styles/responsive.css'),
+		'utf8',
+	);
+	assert.ok(responsiveCss.includes('.vw-lk-me.is-tablet .vw-lk-scr'));
+	assert.ok(responsiveCss.includes('.vw-lk-me.is-laptop .vw-lk-scr'));
+});
+
+test('Settings About view does not link to Pavlo Buidenkov LinkedIn profile', () => {
+	const settingsSrc = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/views/SettingsView.tsx'),
+		'utf8',
+	);
+	assert.equal(
+		settingsSrc.toLowerCase().includes('linkedin.com'),
+		false,
+		'SettingsView About tab must not include a LinkedIn link',
+	);
+});
+
+test('Host shell uses fluid percentage sizing, collapses narrow rail elements cleanly, and syncs viewport on fullscreen exit', () => {
+	const mainSrc = fs.readFileSync(
+		path.join(repoRoot, 'src/main/index.ts'),
+		'utf8',
+	);
+	assert.ok(mainSrc.includes("on('leave-full-screen'"));
+	assert.ok(mainSrc.includes("on('unmaximize'"));
+
+	const homeSrc = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/containers/HomePage.tsx'),
+		'utf8',
+	);
+	assert.ok(homeSrc.includes("matchMedia('(max-width: 940px)')"));
+	assert.ok(homeSrc.includes('fullscreenchange'));
+	assert.ok(homeSrc.includes('new ResizeObserver'));
+	assert.ok(homeSrc.includes("data-collapsed={collapsed || isNarrow ? 'true' : 'false'}"));
+
+	const shellCss = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/styles/shell.css'),
+		'utf8',
+	);
+	assert.equal(
+		/\.dk-app\s*\{[^}]*height:\s*100vh/s.test(shellCss),
+		false,
+		'.dk-app must not lock height to 100vh',
+	);
+	assert.ok(
+		/\.dk-app\s*\{[^}]*height:\s*100%;/s.test(shellCss),
+		'.dk-app must use fluid 100% height',
+	);
+
+	const buttonCss = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/styles/button.css'),
+		'utf8',
+	);
+	assert.ok(
+		buttonCss.includes(':is([data-collapsed="true"], .dk-app.is-narrow) .dk-upgrade'),
+		'Upgrade buttons must collapse cleanly in narrow viewports as well as manual collapse',
+	);
+
+	const editionCss = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/styles/edition.css'),
+		'utf8',
+	);
+	assert.equal(
+		/body,\s*#root\s*\{\s*height:\s*100vh/s.test(editionCss),
+		false,
+		'body and #root must not lock height to 100vh',
+	);
+	assert.ok(
+		editionCss.includes(":is([data-collapsed='true'], .dk-app.is-narrow) .ce-settings-pin"),
+		'Settings sidebar pins must collapse cleanly in narrow viewports',
+	);
+	assert.ok(
+		/\.ce-qr-box\s*\{[^}]*clamp\(/s.test(editionCss),
+		'QR box must scale fluidly using clamp()',
 	);
 });

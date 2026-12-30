@@ -832,14 +832,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 						<Icon name="school" size={16} />
 						<span>{t('tutorial')}</span>
 					</button>
-					<button
-						type="button"
-						className="dk-button dk-button--tertiary dk-button--sm"
-						onClick={() => openExternal('https://www.linkedin.com/in/pavlobu/')}
-					>
-						<Icon name="external-link" size={16} />
-						<span>Pavlo Buidenkov</span>
-					</button>
 				</div>
 			</div>
 		</div>

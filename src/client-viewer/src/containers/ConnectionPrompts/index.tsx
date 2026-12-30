@@ -1,23 +1,86 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import i18nInstance from '../../config/i18n';
+import type { ErrorMessageType } from '../../components/ErrorDialog/ErrorMessageEnum';
 import MyDeviceInfoCard from '../../components/MyDeviceInfoCard';
 import PrivacyControlDialog from '../../components/PrivacyControlDialog';
+import i18nInstance from '../../config/i18n';
 import Aurora from '../../ui/Aurora';
+import {
+	getViewerDeviceKind,
+	type ViewerDeviceKind,
+} from '../../ui/deviceKind';
+import Icon, { type ViewerIconName } from '../../ui/Icon';
 import Logo from '../../ui/Logo';
-import Icon from '../../ui/Icon';
 import { AVAILABLE_LANGUAGES } from '../../ui/theme';
-import { getViewerDeviceKind } from '../../ui/deviceKind';
-import type { ErrorMessageType } from '../../components/ErrorDialog/ErrorMessageEnum';
+import { showViewerToast } from '../../ui/toastStore';
+import reloadPage from '../../utils/reloadPage';
+import ConnectionDrawing, { type HostScreen } from './ConnectionDrawing';
+import { type LobbyPage, lobbyPage } from './lobbyPage';
+
+/** The host may need to look for the request, so the page helps only after a while. */
+const HELP_DELAY_MS = 20_000;
+
+interface PageLook {
+	state: string;
+	screen: HostScreen;
+	icon?: ViewerIconName;
+	/** How many tips the page has, as `vw-<page>-tip-1` and on. */
+	tips?: number;
+	/** The text of the main button, which connects again. */
+	button?: 'ask-again' | 'connect-again' | 'try-again';
+}
+
+export const PAGES: Record<LobbyPage, PageLook> = {
+	open: { state: 'is-go', screen: 'logo' },
+	ask: { state: 'is-ask', screen: 'request' },
+	ok: { state: 'is-ok', screen: 'logo', icon: 'check' },
+	pick: { state: 'is-ok is-pick', screen: 'choices', icon: 'check' },
+	denied: { state: 'is-cut', screen: 'logo', icon: 'x', button: 'ask-again' },
+	ended: {
+		state: 'is-cut is-off',
+		screen: 'off',
+		icon: 'power',
+		button: 'connect-again',
+	},
+	unknown: {
+		state: 'is-cut',
+		screen: 'logo',
+		icon: 'wifi-off',
+		tips: 3,
+		button: 'try-again',
+	},
+	network: {
+		state: 'is-cut',
+		screen: 'logo',
+		icon: 'wifi-off',
+		tips: 3,
+		button: 'try-again',
+	},
+};
+
+/** True once `isRunning` has been true for `milliseconds`. */
+function useAfter(isRunning: boolean, milliseconds: number): boolean {
+	const [isOver, setIsOver] = useState(false);
+	useEffect(() => {
+		if (!isRunning) return;
+		const timer = window.setTimeout(() => setIsOver(true), milliseconds);
+		return () => {
+			window.clearTimeout(timer);
+			setIsOver(false);
+		};
+	}, [isRunning, milliseconds]);
+	return isOver;
+}
 
 interface ConnectionPromptsProps {
 	myDeviceDetails: DeviceDetails;
-	isShownTextPrompt: boolean;
+	isShownTextPrompt?: boolean;
 	promptStep: number;
 	errorMessage?: ErrorMessageType | null;
 	isErrorOpen?: boolean;
 	onRetry?: () => void;
+	deviceKind?: ViewerDeviceKind;
 }
 
 const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
@@ -26,22 +89,33 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 	errorMessage,
 	isErrorOpen = false,
 	onRetry,
+	deviceKind: forcedDeviceKind,
 }) => {
 	const { t, i18n } = useTranslation();
 	const [isLangOpen, setIsLangOpen] = useState(false);
 	const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
-	const langRef = useRef<HTMLDivElement | null>(null);
-	const deviceKind = useMemo(() => getViewerDeviceKind(), []);
+	const langRef = useRef<HTMLSpanElement | null>(null);
+	const detectedDeviceKind = useMemo(() => getViewerDeviceKind(), []);
+	const deviceKind = forcedDeviceKind ?? detectedDeviceKind;
 
 	useEffect(() => {
 		if (!isLangOpen) return;
-		const onMouseDown = (event: MouseEvent): void => {
-			if (langRef.current && !langRef.current.contains(event.target as Node)) {
+		const onOutside = (event: Event): void => {
+			if (
+				!(
+					event.target instanceof Node &&
+					langRef.current?.contains(event.target)
+				)
+			) {
 				setIsLangOpen(false);
 			}
 		};
-		document.addEventListener('mousedown', onMouseDown);
-		return () => document.removeEventListener('mousedown', onMouseDown);
+		document.addEventListener('pointerdown', onOutside);
+		document.addEventListener('focusin', onOutside);
+		return () => {
+			document.removeEventListener('pointerdown', onOutside);
+			document.removeEventListener('focusin', onOutside);
+		};
 	}, [isLangOpen]);
 
 	const currentLang = i18n.language || 'en';
@@ -54,83 +128,85 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 		void i18nInstance.changeLanguage(code);
 	};
 
-	// Determine illustration & copy state
-	const isError = isErrorOpen && Boolean(errorMessage);
-	const lkClass = isError
-		? 'is-cut'
-		: promptStep === 2
-			? 'is-ok'
-			: promptStep >= 3
-				? 'is-wait'
-				: 'is-ask';
+	const problem = isErrorOpen && errorMessage ? errorMessage : null;
+	const isReached = Boolean(myDeviceDetails.myIP);
+	const page = lobbyPage({
+		problem,
+		step: promptStep,
+		isReached,
+	});
+	const isLongAsk = useAfter(page === 'ask', HELP_DELAY_MS);
+	const look = PAGES[page];
+	const button = isLongAsk ? 'ask-again' : look.button;
+	const tipCount = isLongAsk ? 2 : (look.tips ?? 0);
+	const hasDetails = (page === 'ask' || page === 'ok') && isReached;
 
-	const title = isError
-		? t(errorMessage || 'Something went wrong')
-		: promptStep === 1
-			? t('Waiting for user to click ALLOW button on screen sharing device...')
-			: promptStep === 2
-				? t('Connected!')
-				: t(
-						'Waiting for user to select source to share from screen sharing device...',
-					);
-
-	const subtitle = isError
-		? t('You may close this browser window then try to connect again')
-		: promptStep === 1
-			? t(
-					'Your Device IP should match with Device IP in alert popup appeared on your computer, where Deskreen-CE is running',
-				)
-			: promptStep === 2
-				? t(
-						'Waiting for user to select source to share from screen sharing device...',
-					)
-				: t('Deskreen-CE Screen Viewer');
-
-	const hasDeviceCard = !isError && Boolean(myDeviceDetails.myIP);
+	const tryAgain = async (): Promise<void> => {
+		if (onRetry) {
+			onRetry();
+			return;
+		}
+		if (!(await reloadPage())) {
+			showViewerToast(t('vw-unknown-title'), 'info');
+		}
+	};
 
 	return (
 		<div className="vw-lobby">
 			<Aurora />
 
 			<header className="vw-hd">
-				<div className="vw-hd-b">
-					<Logo size={34} />
-					<b>Deskreen</b>
-					<span>CE</span>
-				</div>
+				<span className="vw-hd-b">
+					<Logo size={32} />
+					<b>Deskreen CE</b>
+					<span>{t('vw-viewer')}</span>
+				</span>
 
-				<div className="vw-hd-r">
-					<div ref={langRef} style={{ position: 'relative' }}>
+				<span className="vw-hd-r">
+					<span
+						ref={langRef}
+						className="vw-lang"
+						onKeyDown={(event) => {
+							if (event.key !== 'Escape' || !isLangOpen) return;
+							event.stopPropagation();
+							setIsLangOpen(false);
+						}}
+					>
 						<button
 							type="button"
 							className="vw-hb"
+							aria-haspopup="listbox"
 							aria-expanded={isLangOpen}
-							aria-label="Language"
+							aria-label={`${t('vw-language')}: ${activeLangName}`}
 							onClick={() => setIsLangOpen((prev) => !prev)}
 						>
-							<Icon name="language" size={18} />
+							<Icon name="world" size={18} />
 							<span>{activeLangName}</span>
-							<Icon name="chevron-down" size={15} />
+							<Icon name="chevron-down" size={16} />
 						</button>
 
 						{isLangOpen ? (
-							<div className="vw-langs" role="menu">
+							<div
+								className="vw-langs"
+								role="listbox"
+								aria-label={t('vw-language')}
+							>
 								{AVAILABLE_LANGUAGES.map((lang) => (
 									<button
 										key={lang.code}
 										type="button"
-										role="menuitemradio"
-										aria-checked={currentLang === lang.code}
+										role="option"
+										aria-selected={currentLang === lang.code}
 										className={currentLang === lang.code ? 'on' : ''}
 										onClick={() => handleSelectLang(lang.code)}
 									>
 										<span>{lang.name}</span>
-										<Icon name="check" size={16} />
+										<Icon name="check" size={18} />
 									</button>
 								))}
 							</div>
 						) : null}
-					</div>
+					</span>
 
 					<button
 						type="button"
@@ -139,110 +215,57 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 						title={t('Privacy Settings')}
 						onClick={() => setIsPrivacyOpen(true)}
 					>
-						<Icon name="shield-check" size={18} />
+						<Icon name="chart-bar" size={18} />
 					</button>
-				</div>
+				</span>
 			</header>
 
-			<main className={`vw-main${hasDeviceCard ? ' has-card' : ''}`}>
-				<section className={`vw-say${isError ? ' has-tips' : ''}`}>
-					<div className={`vw-lk ${lkClass}`} aria-hidden="true">
-						<div className="vw-lk-n vw-lk-host">
-							<div className="vw-lk-scr">
-								{promptStep === 1 && !isError ? (
-									<div className="vw-lk-dlg">
-										<b />
-										<i />
-										<span>
-											<em />
-											<em className="y">
-												<Icon name="check" size={11} />
-											</em>
-										</span>
-									</div>
-								) : promptStep >= 3 && !isError ? (
-									<div className="vw-lk-picks">
-										<i style={{ background: 'rgba(111,143,242,0.28)' }} />
-										<i style={{ background: 'rgba(56,214,240,0.25)' }} />
-										<i style={{ background: 'rgba(155,92,246,0.24)' }} />
-										<i style={{ background: 'rgba(61,214,140,0.24)' }} />
-									</div>
-								) : (
-									<span className="vw-lk-c">
-										<Logo size={38} />
-									</span>
-								)}
-							</div>
-							<span className="vw-lk-base" />
-						</div>
+			<main className={`vw-main${hasDetails ? ' has-card' : ''}`}>
+				<div className={`vw-say${tipCount > 0 ? ' has-tips' : ''}`}>
+					<ConnectionDrawing
+						state={look.state}
+						screen={look.screen}
+						icon={look.icon}
+						deviceKind={deviceKind}
+					/>
 
-						<div className="vw-lk-line">
-							<div className="vw-lk-dots">
-								<i />
-								<i />
-								<i />
-								<i />
-								<i />
-								<i />
-								<i />
-							</div>
-							<span className="vw-lk-b">
-								{isError ? (
-									<Icon name="alert-triangle" size={22} />
-								) : promptStep === 2 ? (
-									<Icon name="check" size={22} />
-								) : (
-									<Icon name="device-desktop" size={20} />
-								)}
-							</span>
-						</div>
-
-						<div className={`vw-lk-n vw-lk-me is-${deviceKind}`}>
-							<div className="vw-lk-scr">
-								<Logo size={deviceKind === 'phone' ? 24 : 34} />
-							</div>
-							<span className="vw-lk-base" />
-						</div>
+					<div className="vw-t1" role="status">
+						<h1>{t(`vw-${page}-title`)}</h1>
+						<p>{t(`vw-${page}-line`)}</p>
 					</div>
 
-					<div className="vw-t1">
-						<h1>{title}</h1>
-						<p>{subtitle}</p>
-					</div>
+					{tipCount > 0 ? (
+						<ul className="vw-tips">
+							{Array.from({ length: tipCount }, (_, index) => (
+								<li key={index}>
+									<Icon name="circle-check" size={18} />
+									<span>{t(`vw-${page}-tip-${index + 1}`)}</span>
+								</li>
+							))}
+						</ul>
+					) : null}
 
-					{isError ? (
+					{button ? (
 						<div className="vw-acts">
 							<button
 								type="button"
 								className="vw-btn pri"
 								onClick={() => {
-									if (onRetry) {
-										onRetry();
-									} else {
-										window.location.reload();
-									}
+									void tryAgain();
 								}}
 							>
 								<Icon name="refresh" size={18} />
-								<span>{t('re-initiate-connection')}</span>
+								{t(`vw-${button}`)}
 							</button>
 						</div>
-					) : (
-						<div className="vw-wait" role="status">
-							{promptStep === 2 ? (
-								<Icon name="circle-check" size={20} />
-							) : (
-								<span className="vw-spin" aria-hidden="true" />
-							)}
-							<span>
-								{promptStep === 2 ? t('Connected!') : t('Deskreen-CE Screen Viewer')}
-							</span>
-						</div>
-					)}
-				</section>
+					) : null}
+				</div>
 
-				{hasDeviceCard ? (
-					<MyDeviceInfoCard myDeviceDetails={myDeviceDetails} />
+				{hasDetails ? (
+					<MyDeviceInfoCard
+						myDeviceDetails={myDeviceDetails}
+						deviceKind={deviceKind}
+					/>
 				) : null}
 			</main>
 

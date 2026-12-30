@@ -9,7 +9,7 @@
 dialog .dk-popover { z-index: 1; }
 
 .dk-menu {
-	min-width: 220px; max-height: calc(100vh - 32px); padding: var(--space-6);
+	min-width: 220px; max-width: calc(100vw - 24px); max-width: calc(100dvw - 24px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: var(--space-6);
 	border: 1px solid var(--border-strong); border-radius: var(--radius-14);
 	background: var(--popover); box-shadow: var(--shadow-2);
 	overflow-y: auto; overscroll-behavior: contain;
@@ -47,15 +47,15 @@ dialog .dk-popover { z-index: 1; }
 
 /* Dialogs are native <dialog> (top layer, inert background, Esc). The backdrop dims the whole window. */
 .dk-dialog {
-	width: min(480px, calc(100vw - 48px)); max-height: calc(100vh - 48px);
+	width: min(480px, calc(100vw - 48px)); width: min(480px, calc(100dvw - 48px)); max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px);
 	margin: auto; padding: var(--space-24);
 	border: 1px solid var(--border-strong); border-radius: var(--radius-22);
 	background: var(--popover); color: var(--text); box-shadow: var(--shadow-3);
 	overflow: auto; overscroll-behavior: contain;
 	scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent;
 }
-.dk-dialog--lg { width: min(640px, calc(100vw - 48px)); }
-.dk-dialog--sm { width: min(400px, calc(100vw - 48px)); }
+.dk-dialog--lg { width: min(640px, calc(100vw - 48px)); width: min(640px, calc(100dvw - 48px)); }
+.dk-dialog--sm { width: min(400px, calc(100vw - 48px)); width: min(400px, calc(100dvw - 48px)); }
 .dk-dialog[open] { display: flex; flex-direction: column; gap: var(--space-18); animation: dk-pop var(--dur-ui) var(--ease-out); }
 :where(.dk-dialog[open]) > * { flex-shrink: 0; }
 .dk-dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: var(--dialog-scrim); animation: dk-fade var(--dur-scrim) ease; }
@@ -106,6 +106,7 @@ dialog .dk-popover { z-index: 1; }
 	top: calc(var(--bell-y, 56px) + 34px);
 	/* Right edge lines up with the bell's right edge, so the fly-in starts at the bell's centre. */
 	right: max(var(--space-12), calc(100vw - var(--bell-x, calc(100vw - 54px)) - 22px));
+	max-width: calc(100vw - 24px); max-width: calc(100dvw - 24px);
 	display: flex; flex-direction: column; gap: var(--space-10);
 	margin: 0; padding: 0; list-style: none;
 	pointer-events: none;
@@ -119,7 +120,7 @@ dialog .dk-popover { z-index: 1; }
 .dk-toast {
 	position: relative; overflow: hidden;
 	display: flex; gap: var(--space-12);
-	width: 370px; padding: var(--space-14) 40px var(--space-16) var(--space-14);
+	width: min(370px, calc(100vw - 24px)); width: min(370px, calc(100dvw - 24px)); padding: var(--space-14) 40px var(--space-16) var(--space-14);
 	border: 1px solid var(--toast-border); border-radius: var(--radius-16);
 	background: var(--toast-bg); box-shadow: var(--shadow-3), inset 0 1px 0 rgba(255, 255, 255, .06);
 	-webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);

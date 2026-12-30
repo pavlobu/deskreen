@@ -119,13 +119,29 @@ export default function HomePage(): React.ReactElement {
 		);
 	}, []);
 
-	// Responsive narrow check
+	// Responsive narrow check across resizes, fullscreen transitions, and zoom changes
 	useEffect(() => {
-		const onResize = (): void => {
-			setIsNarrow(window.innerWidth < 940);
+		const media = window.matchMedia('(max-width: 940px)');
+		const syncNarrow = (): void => {
+			setIsNarrow(
+				media.matches || (window.innerWidth > 0 && window.innerWidth < 940),
+			);
 		};
-		window.addEventListener('resize', onResize);
-		return () => window.removeEventListener('resize', onResize);
+		syncNarrow();
+		media.addEventListener('change', syncNarrow);
+		window.addEventListener('resize', syncNarrow);
+		document.addEventListener('fullscreenchange', syncNarrow);
+		const observer =
+			typeof ResizeObserver === 'function'
+				? new ResizeObserver(syncNarrow)
+				: null;
+		observer?.observe(document.documentElement);
+		return () => {
+			media.removeEventListener('change', syncNarrow);
+			window.removeEventListener('resize', syncNarrow);
+			document.removeEventListener('fullscreenchange', syncNarrow);
+			observer?.disconnect();
+		};
 	}, []);
 
 	// Fetch current & latest version (same IPC as legacy CE, with follow-up checks in case main's async tag fetch completes after mount)
@@ -397,7 +413,7 @@ export default function HomePage(): React.ReactElement {
 	return (
 		<div
 			className={`dk-app${isNarrow ? ' is-narrow' : ''}`}
-			data-collapsed={collapsed ? 'true' : 'false'}
+			data-collapsed={collapsed || isNarrow ? 'true' : 'false'}
 		>
 			<aside className="dk-sidebar" aria-label="Primary navigation">
 				<div className="dk-sidebar__top ce-drag-region">

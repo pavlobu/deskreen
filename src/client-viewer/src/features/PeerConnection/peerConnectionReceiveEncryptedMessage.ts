@@ -23,6 +23,9 @@ export default async (
 		setAndShowErrorDialogMessage(peerConnection, ErrorMessage.DENY_TO_CONNECT);
 	}
 	if (message.type === 'DISCONNECT_BY_HOST_MACHINE_USER') {
+		if (peerConnection.isStreamStarted) {
+			peerConnection.stopStream();
+		}
 		setAndShowErrorDialogMessage(peerConnection, ErrorMessage.DISCONNECTED);
 	}
 	if (message.type === 'ALLOWED_TO_CONNECT') {

@@ -5,8 +5,8 @@
      caption buttons (--caption-w) and the host marks drag regions. */
 .dk-app {
 	display: flex;
-	width: 100%; height: 100vh;
-	min-width: var(--window-min-w); min-height: var(--window-min-h);
+	width: 100%; height: 100%;
+	min-width: 0; min-height: 0;
 	overflow: hidden;
 	background: var(--app-bg);
 }
@@ -117,10 +117,11 @@
 }
 .dk-avatar--lg { width: 40px; height: 40px; font-size: var(--fs-strong); }
 .dk-account .dk-icon:last-child { margin-left: auto; color: var(--text-3); }
-[data-collapsed="true"] .dk-account .dk-icon:last-child { display: none; }
+[data-collapsed="true"] .dk-account .dk-icon:last-child,
+.dk-app.is-narrow .dk-account .dk-icon:last-child { display: none; }
 
 /* Main area */
-.dk-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; isolation: isolate; }
+.dk-main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; isolation: isolate; }
 /* Dot grid and soft glow behind the content (decorative, never over text contrast). */
 .dk-main::before {
 	content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -227,9 +228,12 @@
 .dk-panel__body { flex: 1; min-height: 0; padding: var(--space-20) var(--main-pad-x) var(--main-pad-bottom); }
 .dk-panel__toolbar { display: flex; align-items: center; gap: var(--space-10); margin-bottom: var(--space-16); }
 
-/* Narrow windows (below 900 px wide content can only happen while resizing past the minimum). */
+/* Fluid content padding as the window shrinks. */
 @media (max-width: 1100px) {
 	.dk-app { --main-pad-x: 24px; }
+}
+@media (max-width: 700px) {
+	.dk-app { --main-pad-x: 16px; }
 }
 
 .dk-account .dk-nav__label { display: flex; flex-direction: column; line-height: 1.2; font-size: var(--fs-body); }

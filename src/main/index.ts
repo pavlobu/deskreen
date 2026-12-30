@@ -212,8 +212,8 @@ export default class DeskreenApp {
 			show: false,
 			width: 1200,
 			height: 780,
-			minHeight: 620,
-			minWidth: 900,
+			minHeight: 560,
+			minWidth: 760,
 			backgroundColor: '#0D0E16',
 			titleBarStyle: 'hiddenInset',
 			frame: process.platform === 'darwin' ? false : true,
@@ -244,6 +244,20 @@ export default class DeskreenApp {
 			}
 			// });
 		});
+
+		const syncRendererViewport = (): void => {
+			if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
+			setTimeout(() => {
+				if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
+				void this.mainWindow.webContents
+					.executeJavaScript("window.dispatchEvent(new Event('resize'));")
+					.catch(() => {});
+			}, 0);
+		};
+		this.mainWindow.on('leave-full-screen', syncRendererViewport);
+		this.mainWindow.on('enter-full-screen', syncRendererViewport);
+		this.mainWindow.on('unmaximize', syncRendererViewport);
+		this.mainWindow.on('maximize', syncRendererViewport);
 
 		this.mainWindow.webContents.setWindowOpenHandler((details) => {
 			shell.openExternal(details.url);

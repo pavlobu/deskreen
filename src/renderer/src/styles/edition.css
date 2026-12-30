@@ -114,9 +114,11 @@
 	--text-stroke: 0.04em;
 }
 
+html,
 body,
 #root {
-	height: 100vh;
+	width: 100%;
+	height: 100%;
 	overflow: hidden;
 }
 
@@ -134,6 +136,8 @@ a {
 }
 
 .dk-app {
+	width: 100%;
+	height: 100%;
 	min-width: 0;
 	min-height: 0;
 	overflow: clip;
@@ -141,6 +145,7 @@ a {
 
 .dk-main {
 	container-type: inline-size;
+	min-width: 0;
 	min-height: 0;
 }
 
@@ -151,7 +156,18 @@ a {
 	-webkit-background-clip: border-box;
 	background-clip: border-box;
 	color: var(--text-strong);
-	font-size: calc(34px * var(--text-scale-title, 1));
+	font-size: calc(clamp(22px, 3.2cqi, 34px) * var(--text-scale-title, 1));
+	white-space: normal;
+	text-wrap: balance;
+}
+
+@container (max-width: 640px) {
+	.dk-header {
+		gap: 8px;
+	}
+	.dk-header .dk-pill {
+		display: none;
+	}
 }
 
 .dk-nav--mode.is-current::before {
@@ -165,6 +181,7 @@ a {
 }
 
 .dk-sidebar {
+	overflow-x: hidden;
 	overflow-y: auto;
 	scrollbar-width: thin;
 	scrollbar-color: var(--scrollbar) transparent;
@@ -221,12 +238,12 @@ a {
 	color: var(--text-2);
 }
 
-[data-collapsed='true'] .dk-brand-button {
+:is([data-collapsed='true'], .dk-app.is-narrow) .dk-brand-button {
 	justify-content: center;
 	flex: none;
 }
 
-[data-collapsed='true'] .dk-brand {
+:is([data-collapsed='true'], .dk-app.is-narrow) .dk-brand {
 	display: none;
 }
 
@@ -459,14 +476,8 @@ a {
 
 .ce-home__ways {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
 	gap: 16px;
-}
-
-@container (max-width: 780px) {
-	.ce-home__ways {
-		grid-template-columns: minmax(0, 1fr);
-	}
 }
 
 .ce-home__way {
@@ -767,8 +778,9 @@ button.dk-pill {
 }
 
 .ce-qr-box {
-	width: 196px;
-	height: 196px;
+	width: clamp(148px, 24cqi, 204px);
+	height: auto;
+	aspect-ratio: 1;
 	padding: 12px;
 	border-radius: 18px;
 	background: #ffffff;
@@ -780,6 +792,16 @@ button.dk-pill {
 	transition:
 		transform var(--dur-ui) var(--ease-out),
 		box-shadow var(--dur-ui);
+}
+
+.ce-qr-box > svg {
+	width: 100%;
+	height: 100%;
+}
+
+#qr-code-dialog-inner svg {
+	max-width: min(300px, calc(100vw - 112px), calc(100dvh - 240px));
+	height: auto;
 }
 
 .ce-qr-box:hover {
@@ -1049,7 +1071,7 @@ button.dk-pill {
 
 .ce-device-card {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+	grid-template-columns: minmax(0, 1fr) minmax(min(100%, 220px), 320px);
 	gap: 20px;
 	padding: 20px 22px;
 	align-items: center;
@@ -1078,7 +1100,9 @@ button.dk-pill {
 /* Picker overlay dialog */
 .ce-picker-dialog {
 	width: min(880px, calc(100vw - 48px));
+	width: min(880px, calc(100dvw - 48px));
 	max-height: calc(100vh - 48px);
+	max-height: calc(100dvh - 48px);
 }
 
 .ce-picker-head {
@@ -1159,14 +1183,14 @@ button.dk-pill {
 	text-overflow: ellipsis;
 }
 
-[data-collapsed='true'] .ce-settings-pin {
+:is([data-collapsed='true'], .dk-app.is-narrow) .ce-settings-pin {
 	justify-content: center;
 	padding: 6px 0;
 	border-color: transparent;
 	background: transparent;
 }
 
-[data-collapsed='true'] .ce-settings-pin__text {
+:is([data-collapsed='true'], .dk-app.is-narrow) .ce-settings-pin__text {
 	display: none;
 }
 
@@ -1247,7 +1271,8 @@ button.dk-pill {
 
 .ce-select {
 	min-height: 40px;
-	min-width: 190px;
+	min-width: min(190px, 100%);
+	max-width: 100%;
 	padding: 0 12px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-10);
@@ -1654,6 +1679,7 @@ button.dk-pill {
 .ce-dialog-panel {
 	width: min(500px, 100%);
 	max-height: calc(100vh - 48px);
+	max-height: calc(100dvh - 48px);
 	padding: 24px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-22);
@@ -1724,6 +1750,7 @@ button.dk-pill {
 	z-index: var(--z-popover);
 	width: 360px;
 	max-width: calc(100vw - 32px);
+	max-width: calc(100dvw - 32px);
 	padding: 12px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-16);
