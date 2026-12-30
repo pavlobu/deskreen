@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import AppDialog from '@renderer/ui/AppDialog';
 import { QRCodeSVG } from 'qrcode.react';
 import { useTranslation } from 'react-i18next';
 import config from '../../../../common/config';
@@ -131,17 +132,6 @@ const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 			clearInterval(ipInterval);
 		};
 	}, [isViewerSlotAvailable]);
-
-	useEffect(() => {
-		if (!isQRCodeMagnified) return;
-		const onKeyDown = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape') {
-				setIsQRCodeMagnified(false);
-			}
-		};
-		window.addEventListener('keydown', onKeyDown);
-		return () => window.removeEventListener('keydown', onKeyDown);
-	}, [isQRCodeMagnified]);
 
 	const portString = useMemo(() => `:${clientViewerPort}`, [clientViewerPort]);
 	const roomPath = useMemo(() => (roomID !== '' ? `/${roomID}` : ''), [roomID]);
@@ -389,16 +379,11 @@ const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 
 			{isQrInteractive && isQRCodeMagnified
 				? createPortal(
-						<div
+						<AppDialog
 							className="ce-dialog-backdrop"
 							role="dialog"
-							aria-modal="true"
+							onDismiss={() => setIsQRCodeMagnified(false)}
 							aria-label={t('scan-the-qr-code-to-connect')}
-							onClick={(event) => {
-								if (event.target === event.currentTarget) {
-									setIsQRCodeMagnified(false);
-								}
-							}}
 						>
 							<div
 								id="qr-code-dialog-inner"
@@ -477,7 +462,7 @@ const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 									</span>
 								</div>
 							</div>
-						</div>,
+						</AppDialog>,
 						document.body,
 					)
 				: null}

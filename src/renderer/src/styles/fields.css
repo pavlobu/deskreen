@@ -34,7 +34,7 @@ input.dk-field { outline: none; }
 .dk-dropdown.is-open .dk-dropdown__trigger { border-color: var(--pri); box-shadow: 0 0 0 4px rgba(var(--pri-rgb), .16); }
 .dk-dropdown__trigger:disabled { opacity: .5; }
 .dk-dropdown__list {
-	max-height: min(360px, 60vh); overflow: auto;
+	max-height: min(360px, 60vh); max-height: min(360px, 60dvh); overflow: auto; overscroll-behavior: contain;
 	padding: var(--space-6);
 	border: 1px solid var(--border-strong); border-radius: var(--radius-14);
 	background: var(--popover); box-shadow: var(--shadow-2);

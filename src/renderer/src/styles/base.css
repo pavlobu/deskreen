@@ -21,9 +21,104 @@ html[data-script="system"] { font-family: var(--font-system); }
 
 body { margin: 0; width: 100%; height: 100%; min-height: 100%; background: var(--app-bg); color: var(--text); }
 
-/* Desktop app, not a web page: no text selection on chrome, I-beam only where text is meant to be copied. */
-.dk-app { user-select: none; -webkit-user-select: none; cursor: default; }
-.dk-app :is(input, textarea, [contenteditable], .dk-url, .dk-selectable, .dk-details dd) { user-select: text; -webkit-user-select: text; }
+/* Desktop app, not a web page: no text selection on chrome or buttons; inputs, details, and modal descriptions remain selectable. */
+.dk-app,
+dialog,
+.dk-dialog,
+.ce-dialog-panel,
+[role="dialog"],
+[role="alertdialog"] {
+	user-select: none;
+	-webkit-user-select: none;
+	cursor: default;
+}
+
+:where(.dk-app, dialog, .dk-dialog, .ce-dialog-panel, [role="dialog"], [role="alertdialog"])
+	:is(input, textarea, [contenteditable], .dk-url, .dk-selectable, .dk-details dd, .dk-dialog__text),
+:where(dialog, .dk-dialog, .ce-dialog-panel, [role="dialog"], [role="alertdialog"])
+	:is(p, li, dd, pre, code, blockquote, small, .dk-banner__text, .dk-row-setting__desc, .dk-note__text, .dk-empty__text) {
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+:where(dialog, .dk-dialog, .ce-dialog-panel, [role="dialog"], [role="alertdialog"])
+	:is(.dk-dialog__text, p, li, dd, pre, code, blockquote, small, .dk-banner__text, .dk-row-setting__desc, .dk-note__text, .dk-empty__text, .dk-details dd) {
+	cursor: text;
+}
+
+/* UI buttons and interactive controls never select text on click-and-drag — even inside modals or selectable containers. */
+:is(
+	button,
+	[role="button"],
+	[role="tab"],
+	[role="menuitem"],
+	[role="option"],
+	[role="switch"],
+	[role="radio"],
+	summary,
+	.dk-button,
+	.dk-icon-button,
+	.dk-header-button,
+	.dk-nav,
+	.dk-chip,
+	.dk-pill,
+	.dk-segmented__option,
+	.dk-dropdown__trigger,
+	.dk-dropdown__option,
+	.dk-menu__item,
+	.dk-switch,
+	.dk-source-card
+),
+:is(
+	button,
+	[role="button"],
+	[role="tab"],
+	[role="menuitem"],
+	[role="option"],
+	[role="switch"],
+	[role="radio"],
+	summary,
+	.dk-button,
+	.dk-icon-button,
+	.dk-header-button,
+	.dk-nav,
+	.dk-chip,
+	.dk-pill,
+	.dk-segmented__option,
+	.dk-dropdown__trigger,
+	.dk-dropdown__option,
+	.dk-menu__item,
+	.dk-switch,
+	.dk-source-card
+) * {
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+:is(
+	button,
+	[role="button"],
+	[role="tab"],
+	[role="menuitem"],
+	[role="option"],
+	[role="switch"],
+	[role="radio"],
+	summary,
+	.dk-button,
+	.dk-icon-button,
+	.dk-header-button,
+	.dk-nav,
+	.dk-chip,
+	.dk-pill,
+	.dk-segmented__option,
+	.dk-dropdown__trigger,
+	.dk-dropdown__option,
+	.dk-menu__item,
+	.dk-switch,
+	.dk-source-card
+) :is(p, li, dd, pre, code, blockquote, small) {
+	cursor: inherit;
+}
 
 ::selection { background: var(--selection); }
 

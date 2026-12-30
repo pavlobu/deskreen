@@ -7,6 +7,7 @@ import {
 	updateAnalyticsConsent,
 } from '../../utils/analytics';
 import Icon from '../../ui/Icon';
+import ModalOverlay from '../../ui/ModalOverlay';
 import Switch from '../../ui/Switch';
 import { showViewerToast } from '../../ui/toastStore';
 
@@ -30,15 +31,6 @@ const PrivacyControlDialog: React.FC<PrivacyControlDialogProps> = ({
 		}
 	}, [isOpen]);
 
-	useEffect(() => {
-		if (!isOpen) return;
-		const onKeyDown = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape') onClose();
-		};
-		window.addEventListener('keydown', onKeyDown);
-		return () => window.removeEventListener('keydown', onKeyDown);
-	}, [isOpen, onClose]);
-
 	if (!isOpen) return null;
 
 	const handleToggle = (enabled: boolean): void => {
@@ -55,14 +47,11 @@ const PrivacyControlDialog: React.FC<PrivacyControlDialogProps> = ({
 	};
 
 	return (
-		<div
-			className="vw-ov"
+		<ModalOverlay
+			isOpen={isOpen}
 			role="dialog"
-			aria-modal="true"
-			aria-labelledby="privacy-control-title"
-			onClick={(event) => {
-				if (event.target === event.currentTarget) onClose();
-			}}
+			ariaLabelledBy="privacy-control-title"
+			onClose={onClose}
 		>
 			<div className="vw-dlg">
 				<div className="vw-dlg-top">
@@ -139,7 +128,7 @@ const PrivacyControlDialog: React.FC<PrivacyControlDialogProps> = ({
 					</a>
 				</p>
 			</div>
-		</div>
+		</ModalOverlay>
 	);
 };
 

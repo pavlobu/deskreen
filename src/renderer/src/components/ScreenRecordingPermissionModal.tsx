@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import { IpcEvents } from '../../../common/IpcEvents.enum';
 import Icon from '@renderer/ui/Icon';
@@ -31,12 +32,11 @@ const ScreenRecordingPermissionModal: React.FC<
 	if (!isOpen) return null;
 
 	return createPortal(
-		<div
+		<AppDialog
 			className="ce-dialog-backdrop"
 			role="alertdialog"
 			aria-modal="true"
 			aria-labelledby="screen-recording-perm-title"
-			style={{ zIndex: 10002 }}
 		>
 			<div className="ce-dialog-panel dk-dialog--warn">
 				<div className="dk-dialog__header">
@@ -75,14 +75,14 @@ const ScreenRecordingPermissionModal: React.FC<
 						type="button"
 						className="dk-button dk-button--primary"
 						onClick={handleOpenSettings}
-						autoFocus
+						data-initial-focus=""
 					>
 						<Icon name="settings" size={18} />
 						<span>{t('screen-recording-permission-open-settings')}</span>
 					</button>
 				</div>
 			</div>
-		</div>,
+		</AppDialog>,
 		document.body,
 	);
 };

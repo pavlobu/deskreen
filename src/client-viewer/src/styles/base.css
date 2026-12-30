@@ -67,6 +67,24 @@ button {
 	-webkit-appearance: none;
 	appearance: none;
 	touch-action: manipulation;
+	-webkit-user-select: none;
+	user-select: none;
+}
+button *,
+[role='button'],
+[role='button'] *,
+[role='tab'],
+[role='menuitem'],
+[role='option'],
+[role='switch'],
+[role='radio'],
+summary,
+.vw-btn,
+.vw-btn *,
+.vw-link,
+.vw-fold {
+	-webkit-user-select: none;
+	user-select: none;
 }
 button:disabled {
 	cursor: not-allowed;

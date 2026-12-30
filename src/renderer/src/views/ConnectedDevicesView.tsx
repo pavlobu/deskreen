@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import DeviceInfoCallout from '@renderer/components/DeviceInfoCallout';
 import SharingSourcePreviewCard from '@renderer/components/SharingSourcePreviewCard';
@@ -66,17 +67,6 @@ const ConnectedDevicesView: React.FC<ConnectedDevicesViewProps> = ({
 		}, 3000);
 		return () => clearInterval(interval);
 	}, [fetchConnectedDevices]);
-
-	useEffect(() => {
-		if (!isAlertDisconnectAllOpen) return;
-		const onKeyDown = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape') {
-				setIsAlertDisconnectAllOpen(false);
-			}
-		};
-		window.addEventListener('keydown', onKeyDown);
-		return () => window.removeEventListener('keydown', onKeyDown);
-	}, [isAlertDisconnectAllOpen]);
 
 	const handleDisconnectOne = useCallback(
 		async (device: DeviceWithDesktopCapturerSourceId): Promise<void> => {
@@ -278,16 +268,11 @@ const ConnectedDevicesView: React.FC<ConnectedDevicesViewProps> = ({
 
 			{isAlertDisconnectAllOpen
 				? createPortal(
-						<div
+						<AppDialog
 							className="ce-dialog-backdrop"
 							role="alertdialog"
-							aria-modal="true"
+							onDismiss={() => setIsAlertDisconnectAllOpen(false)}
 							aria-labelledby="disconnect-all-dialog-title"
-							onClick={(event) => {
-								if (event.target === event.currentTarget) {
-									setIsAlertDisconnectAllOpen(false);
-								}
-							}}
 						>
 							<div className="ce-dialog-panel ce-dialog-panel--sm dk-dialog--danger">
 								<div className="dk-dialog__header">
@@ -314,7 +299,7 @@ const ConnectedDevicesView: React.FC<ConnectedDevicesViewProps> = ({
 										type="button"
 										className="dk-button dk-button--secondary"
 										onClick={() => setIsAlertDisconnectAllOpen(false)}
-										autoFocus
+										data-initial-focus=""
 									>
 										{t('no-cancel')}
 									</button>
@@ -327,7 +312,7 @@ const ConnectedDevicesView: React.FC<ConnectedDevicesViewProps> = ({
 									</button>
 								</div>
 							</div>
-						</div>,
+						</AppDialog>,
 						document.body,
 					)
 				: null}

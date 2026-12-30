@@ -230,10 +230,10 @@
 
 /* Fluid content padding as the window shrinks. */
 @media (max-width: 1100px) {
-	.dk-app { --main-pad-x: 24px; }
+	:root { --main-pad-x: 24px; }
 }
 @media (max-width: 700px) {
-	.dk-app { --main-pad-x: 16px; }
+	:root { --main-pad-x: 16px; }
 }
 
 .dk-account .dk-nav__label { display: flex; flex-direction: column; line-height: 1.2; font-size: var(--fs-body); }

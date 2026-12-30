@@ -1,5 +1,6 @@
 import type React from 'react';
 import { createPortal } from 'react-dom';
+import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import Icon from '@renderer/ui/Icon';
 
@@ -13,7 +14,7 @@ const NoWifiDialog: React.FC<NoWifiDialogProps> = ({ isOpen }) => {
 	if (!isOpen) return null;
 
 	return createPortal(
-		<div
+		<AppDialog
 			className="ce-dialog-backdrop"
 			role="alertdialog"
 			aria-modal="true"
@@ -57,7 +58,7 @@ const NoWifiDialog: React.FC<NoWifiDialogProps> = ({ isOpen }) => {
 					</div>
 				</div>
 			</div>
-		</div>,
+		</AppDialog>,
 		document.body,
 	);
 };

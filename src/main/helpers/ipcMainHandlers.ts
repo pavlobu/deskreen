@@ -26,14 +26,13 @@ import { checkScreenRecordingPermission } from './checkScreenRecordingPermission
 
 export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 	ipcMain.on('client-changed-language', async (_, newLangCode) => {
-		i18n.changeLanguage(newLangCode);
-		if (store.has(ElectronStoreKeys.AppLanguage)) {
-			if (store.get(ElectronStoreKeys.AppLanguage) === newLangCode) {
-				return;
-			}
-			store.delete(ElectronStoreKeys.AppLanguage);
+		if (!newLangCode || typeof newLangCode !== 'string') return;
+		if (i18n.language !== newLangCode) {
+			await i18n.changeLanguage(newLangCode);
 		}
-		store.set(ElectronStoreKeys.AppLanguage, newLangCode);
+		if (store.get(ElectronStoreKeys.AppLanguage) !== newLangCode) {
+			store.set(ElectronStoreKeys.AppLanguage, newLangCode);
+		}
 	});
 
 	ipcMain.handle('get-signaling-server-port', () => {
@@ -294,17 +293,19 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		getDeskreenGlobal().connectedDevicesService.disconnectAllDevices();
 	});
 
-	ipcMain.handle(IpcEvents.AppLanguageChanged, (_, newLang) => {
-		if (store.has(ElectronStoreKeys.AppLanguage)) {
-			store.delete(ElectronStoreKeys.AppLanguage);
+	ipcMain.handle(IpcEvents.AppLanguageChanged, async (_, newLang) => {
+		if (!newLang || typeof newLang !== 'string') return;
+		if (store.get(ElectronStoreKeys.AppLanguage) !== newLang) {
+			store.set(ElectronStoreKeys.AppLanguage, newLang);
 		}
-		store.set(ElectronStoreKeys.AppLanguage, newLang);
 		getDeskreenGlobal().sharingSessionService.sharingSessions.forEach(
 			(sharingSession) => {
 				sharingSession?.appLanguageChanged();
 			},
 		);
-		i18n.changeLanguage(newLang);
+		if (i18n.language !== newLang) {
+			await i18n.changeLanguage(newLang);
+		}
 	});
 
 	ipcMain.handle(IpcEvents.GetDesktopCapturerServiceSourcesMap, () => {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import i18nInstance from '../../config/i18n';
 import Aurora from '../../ui/Aurora';
 import Icon from '../../ui/Icon';
+import ModalOverlay from '../../ui/ModalOverlay';
 import { AVAILABLE_LANGUAGES } from '../../ui/theme';
 
 interface PrivacyConsentDialogProps {
@@ -68,15 +69,14 @@ const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
 	};
 
 	return (
-		<div className="vw-lobby">
-			<Aurora />
-			<div
-				className="vw-ov privacy-consent-dialog-backdrop"
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="privacy-consent-title"
-			>
-				<div className="vw-dlg is-consent privacy-consent-dialog">
+		<ModalOverlay
+			isOpen={isOpen}
+			role="dialog"
+			ariaLabelledBy="privacy-consent-title"
+			overlayClassName="privacy-consent-dialog-backdrop"
+			backdrop={<Aurora />}
+		>
+			<div className="vw-dlg is-consent privacy-consent-dialog">
 					<div className="vw-dlg-top">
 						<span className="vw-ic pri" aria-hidden="true">
 							<Icon name="shield-check" size={24} />
@@ -204,9 +204,8 @@ const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
 							{t('Deny')}
 						</button>
 					</div>
-				</div>
 			</div>
-		</div>
+		</ModalOverlay>
 	);
 };
 

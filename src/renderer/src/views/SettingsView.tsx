@@ -1,6 +1,7 @@
 import type React from 'react';
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
+import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import { SettingsContext } from '@renderer/contexts/SettingsContext';
 import LanguageSelector from '@renderer/components/LanguageSelector';
@@ -69,17 +70,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
 	const [isResetModalOpen, setIsResetModalOpen] = useState(false);
 	const [isResettingApp, setIsResettingApp] = useState(false);
-
-	useEffect(() => {
-		if (!isResetModalOpen) return;
-		const onKeyDown = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape' && !isResettingApp) {
-				setIsResetModalOpen(false);
-			}
-		};
-		window.addEventListener('keydown', onKeyDown);
-		return () => window.removeEventListener('keydown', onKeyDown);
-	}, [isResetModalOpen, isResettingApp]);
 
 	const handleConfirmResetApp = useCallback(async (): Promise<void> => {
 		if (isResettingApp) return;
@@ -180,17 +170,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
 				{isResetModalOpen
 					? createPortal(
-							<div
+							<AppDialog
 								className="ce-dialog-backdrop"
 								role="alertdialog"
-								aria-modal="true"
+								onDismiss={isResettingApp ? undefined : () => setIsResetModalOpen(false)}
 								aria-labelledby="reset-app-data-title"
 								aria-describedby="reset-app-data-message"
-								onClick={(event) => {
-									if (event.target === event.currentTarget && !isResettingApp) {
-										setIsResetModalOpen(false);
-									}
-								}}
 							>
 								<div className="ce-dialog-panel ce-dialog-panel--sm dk-dialog--danger">
 									<div className="dk-dialog__header">
@@ -219,7 +204,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 											className="dk-button dk-button--secondary"
 											disabled={isResettingApp}
 											onClick={() => setIsResetModalOpen(false)}
-											autoFocus
+											data-initial-focus=""
 										>
 											{t('cancel')}
 										</button>
@@ -237,7 +222,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 										</button>
 									</div>
 								</div>
-							</div>,
+							</AppDialog>,
 							document.body,
 						)
 					: null}

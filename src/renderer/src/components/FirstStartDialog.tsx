@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
+import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import LanguageSelector from '@renderer/components/LanguageSelector';
 import InterfaceSizeSlider from '@renderer/components/InterfaceSizeSlider';
@@ -39,7 +40,7 @@ const FirstStartDialog: React.FC<FirstStartDialogProps> = ({
 	];
 
 	return createPortal(
-		<div
+		<AppDialog
 			className="ce-dialog-backdrop"
 			role="dialog"
 			aria-modal="true"
@@ -195,14 +196,14 @@ const FirstStartDialog: React.FC<FirstStartDialogProps> = ({
 						className="dk-button dk-button--primary dk-button--lg"
 						style={{ width: '100%' }}
 						onClick={onContinue}
-						autoFocus
+						data-initial-focus=""
 					>
 						<span>{t('continue')}</span>
 						<Icon name="chevron-right" size={18} />
 					</button>
 				</div>
 			</div>
-		</div>,
+		</AppDialog>,
 		document.body,
 	);
 };

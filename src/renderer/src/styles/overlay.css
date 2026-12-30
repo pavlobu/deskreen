@@ -6,7 +6,7 @@
 	transform-origin: top left;
 }
 .dk-popover[data-side="top"] { transform-origin: bottom left; }
-dialog .dk-popover { z-index: 1; }
+dialog .dk-popover { z-index: var(--z-popover); }
 
 .dk-menu {
 	min-width: 220px; max-width: calc(100vw - 24px); max-width: calc(100dvw - 24px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: var(--space-6);

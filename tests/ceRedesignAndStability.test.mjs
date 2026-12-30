@@ -1598,6 +1598,33 @@ test('Select Screen panel renders inline inside main area (never under sidebar) 
 	}
 });
 
+test('Full-window dialogs share one keyboard-accessible device and notification header', () => {
+	const read = (file) =>
+		fs.readFileSync(path.join(repoRoot, 'src/renderer/src', file), 'utf8');
+	const home = read('containers/HomePage.tsx');
+	const dialog = read('ui/AppDialog.tsx');
+	for (const file of [
+		'components/StepsOfStepper/ScanQRStep.tsx',
+		'components/FirstStartDialog.tsx',
+		'components/HelpSupportDialog.tsx',
+		'components/NoWifiDialog.tsx',
+		'components/AllowConnectionForDeviceAlert.tsx',
+		'components/ScreenRecordingPermissionModal.tsx',
+		'views/ConnectedDevicesView.tsx',
+		'views/SettingsView.tsx',
+	]) {
+		assert.match(read(file), /<AppDialog\b/, file);
+	}
+	assert.match(dialog, /dialog\.showModal\(\)/);
+	assert.match(dialog, /dialog\.close\(\)/);
+	assert.match(home, /createPortal\(headerActions, dialog\)/);
+	const controls = home.slice(home.indexOf('const headerActions ='), home.indexOf('const app ='));
+	assert.match(controls, /<button[^>]+id="top-panel-connected-devices-list-button"/);
+	assert.match(controls, /<button[^>]+aria-controls=\{isBellOpen/);
+	assert.doesNotMatch(controls, /tabIndex=\{-1\}/);
+	assert.match(read('styles/edition.css'), /\.ce-dialog-backdrop > \.dk-header__actions/);
+});
+
 test('Buttons keep explicit vertical and horizontal padding and Teams upsell step tiles stay centered', () => {
 	const buttonCss = fs.readFileSync(
 		path.join(repoRoot, 'src/renderer/src/styles/button.css'),
@@ -2060,4 +2087,185 @@ test('Host shell uses fluid percentage sizing, collapses narrow rail elements cl
 		/\.ce-qr-box\s*\{[^}]*clamp\(/s.test(editionCss),
 		'QR box must scale fluidly using clamp()',
 	);
+});
+
+test('LanguageSelector uses a custom portal DOM listbox without native select or stale-language revert race', () => {
+	const selectorSrc = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/components/LanguageSelector/index.tsx'),
+		'utf8',
+	);
+	assert.equal(
+		/<select\b/.test(selectorSrc),
+		false,
+		'LanguageSelector must not use a native <select> popup that breaks under remote control',
+	);
+	assert.ok(
+		selectorSrc.includes('createPortal(') &&
+			/closest\('dialog(\[open\])?'\)\s*\?\?\s*document\.body/.test(selectorSrc),
+		'LanguageSelector must portal into the enclosing top-layer <dialog> or document.body so modals cannot clip or cover it',
+	);
+	assert.ok(
+		selectorSrc.includes('role="listbox"') && selectorSrc.includes('role="option"'),
+		'LanguageSelector must render an accessible ARIA listbox',
+	);
+	assert.ok(
+		selectorSrc.includes('onMouseDown={(event) => event.preventDefault()}'),
+		'LanguageSelector options must preventDefault on mousedown for reliable remote mouse clicks',
+	);
+	assert.ok(
+		selectorSrc.includes('await i18n_client.changeLanguage(newLang)'),
+		'LanguageSelector must await async i18n_client.changeLanguage',
+	);
+	assert.equal(
+		selectorSrc.includes('i18n_client.language !== currentLanguage'),
+		false,
+		'LanguageSelector must not revert currentLanguage via a racing useEffect while changeLanguage is pending',
+	);
+	assert.ok(
+		selectorSrc.includes("addEventListener('resize'") &&
+			selectorSrc.includes("addEventListener('fullscreenchange'"),
+		'LanguageSelector must reposition its popover on resize and fullscreen transitions',
+	);
+
+	const ipcSrc = fs.readFileSync(
+		path.join(repoRoot, 'src/main/helpers/ipcMainHandlers.ts'),
+		'utf8',
+	);
+	assert.equal(
+		ipcSrc.includes('store.delete(ElectronStoreKeys.AppLanguage)'),
+		false,
+		'Main process IPC must update AppLanguage idempotently without delete-before-set race',
+	);
+
+	const overlayCss = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/styles/overlay.css'),
+		'utf8',
+	);
+	assert.ok(
+		overlayCss.includes('dialog .dk-popover { z-index: var(--z-popover); }'),
+		'Popovers inside dialogs must stay above sticky headers/sidebars',
+	);
+
+	const editionCss = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/styles/edition.css'),
+		'utf8',
+	);
+	assert.ok(
+		editionCss.includes('.ce-lang-dropdown__list') &&
+			editionCss.includes('z-index: calc(var(--z-dialog, 50) + 20)'),
+		'CE language dropdown popover must layer above FirstStartDialog backdrop',
+	);
+});
+
+test('CE host and client viewer disable button drag text selection while keeping modal descriptions selectable', () => {
+	const hostBaseCss = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/styles/base.css'),
+		'utf8',
+	);
+	const modalTextIdx = hostBaseCss.indexOf('.dk-dialog__text');
+	const buttonRuleIdx = hostBaseCss.indexOf(
+		'/* UI buttons and interactive controls never select text',
+	);
+	assert.ok(
+		modalTextIdx > 0,
+		'CE host base.css must mark modal descriptions selectable',
+	);
+	assert.ok(
+		buttonRuleIdx > modalTextIdx,
+		'CE host button non-selection rule must override modal prose rules inside buttons',
+	);
+	assert.match(
+		hostBaseCss,
+		/:where\(dialog,\s*\.dk-dialog,\s*\.ce-dialog-panel,\s*\[role="dialog"\],\s*\[role="alertdialog"\]\)[\s\S]*?user-select:\s*text;/,
+	);
+	assert.match(
+		hostBaseCss,
+		/:is\([\s\S]*?button,[\s\S]*?\.dk-button,[\s\S]*?\)\s*\*[\s\S]*?user-select:\s*none;/,
+	);
+
+	const viewerBaseCss = fs.readFileSync(
+		path.join(repoRoot, 'src/client-viewer/src/styles/base.css'),
+		'utf8',
+	);
+	const viewerDialogsCss = fs.readFileSync(
+		path.join(repoRoot, 'src/client-viewer/src/styles/dialogs.css'),
+		'utf8',
+	);
+	assert.match(viewerBaseCss, /button\s*\{[^}]*user-select:\s*none;/);
+	assert.match(viewerBaseCss, /\.vw-btn,[\s\S]*?user-select:\s*none;/);
+	assert.match(viewerBaseCss, /button \*,[\s\S]*?user-select:\s*none;/);
+	assert.match(viewerDialogsCss, /\.vw-p\s*\{[^}]*user-select:\s*text;/);
+	assert.match(
+		viewerDialogsCss,
+		/\.vw-dlg \.vw-why,[\s\S]*?user-select:\s*text;/,
+	);
+});
+
+test('CE host AppDialog and CE client viewer ModalOverlay trap Tab inside portals and keep emergency header controls accessible over modals', () => {
+	const appDialogSrc = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/ui/AppDialog.tsx'),
+		'utf8',
+	);
+	assert.ok(
+		appDialogSrc.includes('dialog.showModal()'),
+		'AppDialog uses native showModal top-layer isolation',
+	);
+	assert.ok(
+		appDialogSrc.includes("addEventListener('keydown', onKeyDown, true)") &&
+			appDialogSrc.includes("addEventListener('focusin', onFocusIn, true)"),
+		'AppDialog traps Tab/Shift+Tab and focusin strictly inside the front modal',
+	);
+	assert.ok(
+		appDialogSrc.includes("items.find((el) => !el.closest('.dk-header__actions'))"),
+		'AppDialog focuses modal panel content first (e.g. Hello FirstStartDialog) while keeping portaled emergency header controls in the Tab loop',
+	);
+	assert.ok(
+		appDialogSrc.includes('previousFocus.focus('),
+		'AppDialog restores opener focus when closed',
+	);
+
+	const homeSrc = fs.readFileSync(
+		path.join(repoRoot, 'src/renderer/src/containers/HomePage.tsx'),
+		'utf8',
+	);
+	assert.ok(
+		homeSrc.includes('{dialog ? createPortal(headerActions, dialog) : headerActions}'),
+		'HomePage portals Connected Devices and Notifications emergency controls into the active modal dialog',
+	);
+	assert.ok(
+		homeSrc.includes('id="top-panel-connected-devices-list-button"') &&
+			homeSrc.includes('id="top-panel-notifications-button"'),
+		'Emergency header controls have stable focusable buttons',
+	);
+	assert.ok(
+		homeSrc.includes("window.addEventListener('keydown', onKeyDown, true)") &&
+			homeSrc.includes('event.stopPropagation();'),
+		'Closing the notifications bell popover with Escape stops propagation so the underlying modal stays open',
+	);
+
+	const modalOverlaySrc = fs.readFileSync(
+		path.join(repoRoot, 'src/client-viewer/src/ui/ModalOverlay.tsx'),
+		'utf8',
+	);
+	assert.ok(
+		modalOverlaySrc.includes('createPortal(') &&
+			modalOverlaySrc.includes('.inert = true') &&
+			modalOverlaySrc.includes("setAttribute('aria-hidden', 'true')") &&
+			modalOverlaySrc.includes("addEventListener('keydown', onKeyDown, true)") &&
+			modalOverlaySrc.includes("addEventListener('focusin', onFocusIn, true)"),
+		'CE client viewer ModalOverlay portals modals, locks background inert, and traps Tab/focusin strictly inside the portal',
+	);
+
+	for (const rel of [
+		'src/client-viewer/src/components/PrivacyConsentDialog/index.tsx',
+		'src/client-viewer/src/components/PrivacyControlDialog/index.tsx',
+		'src/client-viewer/src/components/ErrorDialog/index.tsx',
+		'src/client-viewer/src/components/PlayerControlPanel/index.tsx',
+	]) {
+		const src = fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+		assert.ok(
+			src.includes('ModalOverlay'),
+			`${rel} must wrap its overlay modal(s) in ModalOverlay so Tab never escapes underneath`,
+		);
+	}
 });

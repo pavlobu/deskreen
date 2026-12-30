@@ -554,3 +554,8 @@
 		transform: translateY(-34vh);
 	}
 }
+
+/* Keep horizontal panel swipes local and let long lists scroll vertically. */
+.vw-bar, .vw-tab, .vw-shade { touch-action: pinch-zoom; }
+.vw-panel { touch-action: pan-y pinch-zoom; }
+.vw-panel-b, .vw-panel.is-menu { overscroll-behavior: contain; }

@@ -1,6 +1,6 @@
 import type React from 'react';
-import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import Icon from '@renderer/ui/Icon';
 import { IpcEvents } from '../../../common/IpcEvents.enum';
@@ -18,15 +18,6 @@ const HelpSupportDialog: React.FC<HelpSupportDialogProps> = ({
 }) => {
 	const { t } = useTranslation();
 
-	useEffect(() => {
-		if (!isOpen) return;
-		const onKeyDown = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape') onClose();
-		};
-		window.addEventListener('keydown', onKeyDown);
-		return () => window.removeEventListener('keydown', onKeyDown);
-	}, [isOpen, onClose]);
-
 	if (!isOpen) return null;
 
 	const openLink = (url: string): void => {
@@ -34,14 +25,11 @@ const HelpSupportDialog: React.FC<HelpSupportDialogProps> = ({
 	};
 
 	return createPortal(
-		<div
+		<AppDialog
 			className="ce-dialog-backdrop"
 			role="dialog"
-			aria-modal="true"
+			onDismiss={onClose}
 			aria-labelledby="help-support-title"
-			onClick={(event) => {
-				if (event.target === event.currentTarget) onClose();
-			}}
 		>
 			<div className="ce-dialog-panel">
 				<div className="dk-dialog__header">
@@ -134,7 +122,7 @@ const HelpSupportDialog: React.FC<HelpSupportDialogProps> = ({
 					</button>
 				</div>
 			</div>
-		</div>,
+		</AppDialog>,
 		document.body,
 	);
 };

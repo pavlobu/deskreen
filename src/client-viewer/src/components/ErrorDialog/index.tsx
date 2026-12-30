@@ -2,6 +2,7 @@ import type React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ErrorMessageType } from './ErrorMessageEnum';
 import Icon from '../../ui/Icon';
+import ModalOverlay from '../../ui/ModalOverlay';
 
 interface ErrorDialogProps {
 	isOpen: boolean;
@@ -15,7 +16,11 @@ const ErrorDialog: React.FC<ErrorDialogProps> = ({ isOpen, errorMessage }) => {
 	if (!isOpen) return null;
 
 	return (
-		<div className="vw-ov" role="alertdialog" aria-modal="true">
+		<ModalOverlay
+			isOpen={isOpen}
+			role="alertdialog"
+			ariaLabel={t(errorMessage)}
+		>
 			<div className="vw-lost" style={{ position: 'static', transform: 'none' }}>
 				<span className="vw-ic warn" aria-hidden="true">
 					<Icon name="alert-triangle" size={26} />
@@ -26,6 +31,7 @@ const ErrorDialog: React.FC<ErrorDialogProps> = ({ isOpen, errorMessage }) => {
 					<button
 						type="button"
 						className="vw-btn pri"
+						autoFocus
 						onClick={() => window.location.reload()}
 					>
 						<Icon name="refresh" size={18} />
@@ -33,7 +39,7 @@ const ErrorDialog: React.FC<ErrorDialogProps> = ({ isOpen, errorMessage }) => {
 					</button>
 				</div>
 			</div>
-		</div>
+		</ModalOverlay>
 	);
 };
 

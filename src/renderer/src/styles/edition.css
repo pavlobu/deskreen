@@ -1287,6 +1287,23 @@ button.dk-pill {
 	color: var(--text);
 }
 
+.ce-lang-dropdown {
+	min-width: min(190px, 100%);
+	max-width: 100%;
+	flex: none;
+}
+
+.ce-lang-dropdown__trigger {
+	min-height: 40px;
+	height: auto;
+	padding: 0 12px;
+	font-size: var(--fs-small);
+}
+
+.ce-lang-dropdown__list {
+	z-index: calc(var(--z-dialog, 50) + 20);
+}
+
 /* Update card */
 .ce-update-card {
 	--u-fill:
@@ -1662,14 +1679,34 @@ button.dk-pill {
 	}
 }
 
-/* Native <dialog> fallback backdrop polish */
-.ce-dialog-backdrop {
+/* The full-window dialog owns the same buttons as the regular header. */
+.ce-dialog-backdrop[open] {
+	--tools-top: calc(var(--main-pad-top) + max(0px, var(--titlebar-h) - 20px));
+	--tools-space: calc(var(--tools-top) + var(--header-control-h) + 12px);
 	position: fixed;
 	inset: 0;
-	z-index: var(--z-dialog);
+	margin: 0;
+	border: 0;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	max-height: none;
 	display: grid;
 	place-items: center;
-	padding: 24px;
+	grid-template-rows: minmax(0, 1fr);
+	padding: var(--tools-space) 24px 24px;
+	background: transparent;
+	color: var(--text);
+}
+
+.ce-dialog-backdrop > .dk-header__actions {
+	position: absolute;
+	top: var(--tools-top);
+	right: calc(var(--main-pad-x) + var(--caption-w));
+	z-index: var(--z-header);
+}
+
+.ce-dialog-backdrop::backdrop {
 	background: var(--dialog-scrim);
 	-webkit-backdrop-filter: blur(6px);
 	backdrop-filter: blur(6px);
@@ -1678,8 +1715,7 @@ button.dk-pill {
 
 .ce-dialog-panel {
 	width: min(500px, 100%);
-	max-height: calc(100vh - 48px);
-	max-height: calc(100dvh - 48px);
+	max-height: 100%;
 	padding: 24px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-22);
@@ -1750,7 +1786,9 @@ button.dk-pill {
 	z-index: var(--z-popover);
 	width: 360px;
 	max-width: calc(100vw - 32px);
-	max-width: calc(100dvw - 32px);
+	max-width: calc(100dvw - var(--main-pad-x) - var(--caption-w) - 12px);
+	max-height: calc(100dvh - var(--main-pad-top) - var(--titlebar-h) - var(--header-control-h) - 24px);
+	overflow-y: auto;
 	padding: 12px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-16);

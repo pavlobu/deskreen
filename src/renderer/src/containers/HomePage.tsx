@@ -1,4 +1,6 @@
 import type React from 'react';
+import { createPortal } from 'react-dom';
+import AppDialog, { DialogStack } from '@renderer/ui/AppDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import DeskreenStepper from './DeskreenStepper';
@@ -97,6 +99,9 @@ export default function HomePage(): React.ReactElement {
 	const [isFirstStartOpen, setIsFirstStartOpen] = useState(false);
 	const [helloWord, setHelloWord] = useState('Hello');
 	const [isHelpOpen, setIsHelpOpen] = useState(false);
+	const [dialogs, setDialogs] = useState<HTMLDialogElement[]>([]);
+	const dialog = dialogs.at(-1);
+	const [devicesOverPrompt, setDevicesOverPrompt] = useState(false);
 
 	// Versions & bell popover
 	const [latestVersion, setLatestVersion] = useState('');
@@ -293,7 +298,7 @@ export default function HomePage(): React.ReactElement {
 	// Close bell popover on outside click / Esc
 	useEffect(() => {
 		if (!isBellOpen) return;
-		const onMouseDown = (event: MouseEvent): void => {
+		const onMouseDown = (event: Event): void => {
 			if (
 				bellWrapRef.current &&
 				!bellWrapRef.current.contains(event.target as Node)
@@ -302,13 +307,19 @@ export default function HomePage(): React.ReactElement {
 			}
 		};
 		const onKeyDown = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape') setIsBellOpen(false);
+			if (event.key !== 'Escape') return;
+			event.preventDefault();
+			event.stopPropagation();
+			setIsBellOpen(false);
+			bellWrapRef.current?.querySelector('button')?.focus();
 		};
 		document.addEventListener('mousedown', onMouseDown);
-		window.addEventListener('keydown', onKeyDown);
+		document.addEventListener('focusin', onMouseDown);
+		window.addEventListener('keydown', onKeyDown, true);
 		return () => {
 			document.removeEventListener('mousedown', onMouseDown);
-			window.removeEventListener('keydown', onKeyDown);
+			document.removeEventListener('focusin', onMouseDown);
+			window.removeEventListener('keydown', onKeyDown, true);
 		};
 	}, [isBellOpen]);
 
@@ -410,7 +421,166 @@ export default function HomePage(): React.ReactElement {
 		return t('about');
 	})();
 
-	return (
+	const openDevices = (): void => {
+		setIsBellOpen(false);
+		if (dialog && !dialog.dataset.dismissible) {
+			// A pending permission or connection must stay unanswered.
+			setDevicesOverPrompt(true);
+			return;
+		}
+		dialog?.dispatchEvent(new Event('cancel', { cancelable: true }));
+		if (!devicesOverPrompt) navigateToAppPage('connected-devices');
+	};
+
+	const headerActions = (
+		<div className="dk-header__actions ce-no-drag">
+			{!dialog && hasUpdate ? (
+				<button
+					type="button"
+					className="dk-pill dk-pill--ok"
+					style={{ cursor: 'pointer', border: '1px solid rgba(var(--succ-rgb), 0.35)' }}
+					title={`${t('your-current-version-is')} ${currentVersion} | ${t('click-to-download-new-updated-version')} ${latestVersion}`}
+					onClick={() => openExternal('https://deskreen.com/download')}
+				>
+					<Icon name="download" size={14} />
+					<span>{t('new-version-available')}</span>
+				</button>
+			) : null}
+
+			<button
+				id="top-panel-connected-devices-list-button"
+				type="button"
+				className={`dk-header-button${page === 'connected-devices' || devicesOverPrompt ? ' is-open' : ''}`}
+				aria-label={t('connected-devices')}
+				title={t('connected-devices')}
+				onClick={openDevices}
+			>
+				<Icon name="devices" size={20} />
+				{connectedDevices.length > 0 ? (
+					<span className="dk-count dk-count--info">
+						{connectedDevices.length}
+					</span>
+				) : null}
+			</button>
+
+			<div className="ce-bell-wrap" ref={bellWrapRef}>
+				<button
+					id="top-panel-notifications-button"
+					type="button"
+					className={`dk-header-button${isBellOpen ? ' is-open' : ''}`}
+					aria-label={t('ce-notifications')}
+					aria-expanded={isBellOpen}
+					aria-controls={isBellOpen ? 'ce-notifications' : undefined}
+					title={t('ce-notifications')}
+					onClick={() => setIsBellOpen((prev) => !prev)}
+				>
+					<Icon name="bell" size={20} />
+					{hasUpdate ? (
+						<span className="ce-update-badge" aria-hidden="true">
+							<Icon name="arrow-up" size={11} />
+						</span>
+					) : activities.length > 0 ? (
+						<span className="dk-count dk-count--pri">
+							{activities.length}
+						</span>
+					) : null}
+				</button>
+
+				{isBellOpen ? (
+					<div id="ce-notifications" className="ce-bell-popover" role="region" aria-label={t('ce-notifications')}>
+						<div
+							style={{
+								display: 'flex',
+								alignItems: 'center',
+								justifyContent: 'space-between',
+								padding: '2px 4px',
+							}}
+						>
+							<strong style={{ fontSize: 'var(--fs-body)' }}>
+								{t('ce-notifications')}
+							</strong>
+							{activities.length > 0 ? (
+								<button
+									type="button"
+									className="dk-button dk-button--tertiary dk-button--xs"
+									onClick={() => setActivities([])}
+								>
+									{t('ce-clear')}
+								</button>
+							) : null}
+						</div>
+
+						{hasUpdate ? (
+							<UpdateCard
+								compact
+								currentVersion={currentVersion}
+								latestVersion={latestVersion}
+							/>
+						) : null}
+
+						{activities.length > 0 ? (
+							<div className="dk-list">
+								{activities.map((item) => (
+									<div
+										key={item.id}
+										style={{
+											display: 'flex',
+											flexDirection: 'column',
+											gap: '2px',
+											padding: '8px 10px',
+											borderRadius: 'var(--radius-10)',
+											background: 'var(--surface)',
+											border: '1px solid var(--border)',
+										}}
+									>
+										<div
+											style={{
+												display: 'flex',
+												justifyContent: 'space-between',
+												gap: '8px',
+												fontSize: 'var(--fs-small)',
+											}}
+										>
+											<b>{item.title}</b>
+											<span
+												style={{
+													fontSize: 'var(--fs-micro)',
+													color: 'var(--text-3)',
+												}}
+											>
+												{item.time}
+											</span>
+										</div>
+										<span
+											style={{
+												fontSize: 'var(--fs-caption)',
+												color: 'var(--text-2)',
+											}}
+										>
+											{item.body}
+										</span>
+									</div>
+								))}
+							</div>
+						) : !hasUpdate ? (
+							<p
+								style={{
+									padding: '16px 8px',
+									textAlign: 'center',
+									fontSize: 'var(--fs-small)',
+									color: 'var(--text-3)',
+								}}
+							>
+								{t('ce-no-notifications')}
+							</p>
+						) : null}
+					</div>
+				) : null}
+			</div>
+		</div>
+	);
+
+	const app = (
 		<div
 			className={`dk-app${isNarrow ? ' is-narrow' : ''}`}
 			data-collapsed={collapsed || isNarrow ? 'true' : 'false'}
@@ -742,149 +912,7 @@ export default function HomePage(): React.ReactElement {
 
 					<span className="dk-header__spacer" />
 
-					<div className="dk-header__actions ce-no-drag">
-						{hasUpdate ? (
-							<button
-								type="button"
-								className="dk-pill dk-pill--ok"
-								style={{ cursor: 'pointer', border: '1px solid rgba(var(--succ-rgb), 0.35)' }}
-								title={`${t('your-current-version-is')} ${currentVersion} | ${t('click-to-download-new-updated-version')} ${latestVersion}`}
-								onClick={() => openExternal('https://deskreen.com/download')}
-							>
-								<Icon name="download" size={14} />
-								<span>{t('new-version-available')}</span>
-							</button>
-						) : null}
-
-						<button
-							id="top-panel-connected-devices-list-button"
-							type="button"
-							className={`dk-header-button${page === 'connected-devices' ? ' is-open' : ''}`}
-							aria-label={t('connected-devices')}
-							title={t('connected-devices')}
-							onClick={() => navigateToAppPage('connected-devices')}
-						>
-							<Icon name="devices" size={20} />
-							{connectedDevices.length > 0 ? (
-								<span className="dk-count dk-count--info">
-									{connectedDevices.length}
-								</span>
-							) : null}
-						</button>
-
-						<div className="ce-bell-wrap" ref={bellWrapRef}>
-							<button
-								type="button"
-								className={`dk-header-button${isBellOpen ? ' is-open' : ''}`}
-								aria-label={t('ce-notifications')}
-								aria-expanded={isBellOpen}
-								title={t('ce-notifications')}
-								onClick={() => setIsBellOpen((prev) => !prev)}
-							>
-								<Icon name="bell" size={20} />
-								{hasUpdate ? (
-									<span className="ce-update-badge" aria-hidden="true">
-										<Icon name="arrow-up" size={11} />
-									</span>
-								) : activities.length > 0 ? (
-									<span className="dk-count dk-count--pri">
-										{activities.length}
-									</span>
-								) : null}
-							</button>
-
-							{isBellOpen ? (
-								<div className="ce-bell-popover" role="region">
-									<div
-										style={{
-											display: 'flex',
-											alignItems: 'center',
-											justifyContent: 'space-between',
-											padding: '2px 4px',
-										}}
-									>
-										<strong style={{ fontSize: 'var(--fs-body)' }}>
-											{t('ce-notifications')}
-										</strong>
-										{activities.length > 0 ? (
-											<button
-												type="button"
-												className="dk-button dk-button--tertiary dk-button--xs"
-												onClick={() => setActivities([])}
-											>
-												{t('ce-clear')}
-											</button>
-										) : null}
-									</div>
-
-									{hasUpdate ? (
-										<UpdateCard
-											compact
-											currentVersion={currentVersion}
-											latestVersion={latestVersion}
-										/>
-									) : null}
-
-									{activities.length > 0 ? (
-										<div className="dk-list">
-											{activities.map((item) => (
-												<div
-													key={item.id}
-													style={{
-														display: 'flex',
-														flexDirection: 'column',
-														gap: '2px',
-														padding: '8px 10px',
-														borderRadius: 'var(--radius-10)',
-														background: 'var(--surface)',
-														border: '1px solid var(--border)',
-													}}
-												>
-													<div
-														style={{
-															display: 'flex',
-															justifyContent: 'space-between',
-															gap: '8px',
-															fontSize: 'var(--fs-small)',
-														}}
-													>
-														<b>{item.title}</b>
-														<span
-															style={{
-																fontSize: 'var(--fs-micro)',
-																color: 'var(--text-3)',
-															}}
-														>
-															{item.time}
-														</span>
-													</div>
-													<span
-														style={{
-															fontSize: 'var(--fs-caption)',
-															color: 'var(--text-2)',
-														}}
-													>
-														{item.body}
-													</span>
-												</div>
-											))}
-										</div>
-									) : !hasUpdate ? (
-										<p
-											style={{
-												padding: '16px 8px',
-												textAlign: 'center',
-												fontSize: 'var(--fs-small)',
-												color: 'var(--text-3)',
-											}}
-										>
-											{t('ce-no-notifications')}
-										</p>
-									) : null}
-								</div>
-							) : null}
-						</div>
-					</div>
+					{dialog ? createPortal(headerActions, dialog) : headerActions}
 				</header>
 
 				<div className="dk-content dk-scroll">
@@ -981,7 +1009,35 @@ export default function HomePage(): React.ReactElement {
 
 			<ScreenRecordingPermissionModal isOpen={!hasScreenPermission} />
 
+			{devicesOverPrompt && (
+				<AppDialog
+					className="ce-dialog-backdrop"
+					aria-labelledby="devices-over-prompt-title"
+					onDismiss={() => setDevicesOverPrompt(false)}
+				>
+					<div className="ce-dialog-panel ce-dialog-panel--lg">
+						<div className="dk-dialog__header">
+							<h2 id="devices-over-prompt-title" className="dk-dialog__heading dk-dialog__title">
+								{t('connected-devices')}
+							</h2>
+							<button type="button" className="dk-icon-button" aria-label={t('close')}
+								onClick={() => setDevicesOverPrompt(false)}>
+								<Icon name="x" size={18} />
+							</button>
+						</div>
+						<ConnectedDevicesView
+							handleReset={handleResetWithSharingSessionRestart}
+							onOpenTrustedDevices={() => {
+								setDevicesOverPrompt(false);
+								navigateToAppPage('trusted-devices');
+							}}
+							onDevicesUpdated={setConnectedDevices}
+						/>
+					</div>
+				</AppDialog>
+			)}
 			<Toasts />
 		</div>
 	);
+	return <DialogStack.Provider value={setDialogs}>{app}</DialogStack.Provider>;
 }

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18nInstance from '../../config/i18n';
 import {
@@ -15,9 +15,11 @@ import PrivacyControlDialog from '../PrivacyControlDialog';
 import MyDeviceInfoCard from '../MyDeviceInfoCard';
 import Logo from '../../ui/Logo';
 import Icon from '../../ui/Icon';
+import ModalOverlay from '../../ui/ModalOverlay';
 import Switch from '../../ui/Switch';
 import { DEVICE_ICON, getViewerDeviceKind } from '../../ui/deviceKind';
 import { AVAILABLE_LANGUAGES } from '../../ui/theme';
+import { attachPlayerSwipes } from './playerSwipes';
 import { showViewerToast } from '../../ui/toastStore';
 
 interface PlayerControlPanelProps {
@@ -66,6 +68,16 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 	const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
 	const [isDeviceInfoOpen, setIsDeviceInfoOpen] = useState(false);
 	const [isLangModalOpen, setIsLangModalOpen] = useState(false);
+	const controls = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const root = controls.current?.parentElement;
+		if (!root || isPrivacyOpen || isDeviceInfoOpen || isLangModalOpen) return;
+		return attachPlayerSwipes(root, openPanel === 'none', (action) => {
+			setOpenPanel(action === 'menu' || action === 'video' ? action : 'none');
+			if (action === 'hide') onHideBar();
+			else onShowBar();
+		});
+	}, [openPanel, isPrivacyOpen, isDeviceInfoOpen, isLangModalOpen, onHideBar, onShowBar]);
 	const deviceIcon = useMemo(() => DEVICE_ICON[getViewerDeviceKind()], []);
 
 	useEffect(() => {
@@ -128,7 +140,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 	};
 
 	return (
-		<div className={`vw-play${barVisible ? ' has-bar' : ''}`}>
+		<div ref={controls} className={`vw-play${barVisible ? ' has-bar' : ''}`}>
 			{openPanel !== 'none' ? (
 				<button
 					type="button"
@@ -177,6 +189,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 					<button
 						type="button"
 						className={`vw-t${openPanel === 'video' ? ' on' : ''}`}
+						data-swipe-panel="video"
 						aria-expanded={openPanel === 'video'}
 						aria-label={t('Video Settings')}
 						title={t('Click to Open Video Settings')}
@@ -207,6 +220,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 					<button
 						type="button"
 						className={`vw-t${openPanel === 'menu' ? ' on' : ''}`}
+						data-swipe-panel="menu"
 						aria-expanded={openPanel === 'menu'}
 						aria-label={t('vw-menu')}
 						onClick={() =>
@@ -405,83 +419,69 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 				</section>
 			) : null}
 
-			{isDeviceInfoOpen ? (
-				<div
-					className="vw-ov"
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby="viewer-device-info-title"
-					onClick={(event) => {
-						if (event.target === event.currentTarget) {
-							setIsDeviceInfoOpen(false);
-						}
-					}}
-				>
-					<div className="vw-dlg">
-						<div className="vw-dlg-top">
-							<span className="vw-ic pri" aria-hidden="true">
-								<Icon name={deviceIcon} size={22} />
-							</span>
-							<button
-								type="button"
-								className="vw-x"
-								aria-label="Close"
-								onClick={() => setIsDeviceInfoOpen(false)}
-							>
-								<Icon name="x" size={20} />
-							</button>
-						</div>
-						<h2 id="viewer-device-info-title">{t('My Device Info')}</h2>
-						<MyDeviceInfoCard myDeviceDetails={myDeviceDetails} compact />
+			<ModalOverlay
+				isOpen={isDeviceInfoOpen}
+				role="dialog"
+				ariaLabelledBy="viewer-device-info-title"
+				onClose={() => setIsDeviceInfoOpen(false)}
+			>
+				<div className="vw-dlg">
+					<div className="vw-dlg-top">
+						<span className="vw-ic pri" aria-hidden="true">
+							<Icon name={deviceIcon} size={22} />
+						</span>
+						<button
+							type="button"
+							className="vw-x"
+							aria-label="Close"
+							onClick={() => setIsDeviceInfoOpen(false)}
+						>
+							<Icon name="x" size={20} />
+						</button>
 					</div>
+					<h2 id="viewer-device-info-title">{t('My Device Info')}</h2>
+					<MyDeviceInfoCard myDeviceDetails={myDeviceDetails} compact />
 				</div>
-			) : null}
+			</ModalOverlay>
 
-			{isLangModalOpen ? (
-				<div
-					className="vw-ov"
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby="viewer-lang-modal-title"
-					onClick={(event) => {
-						if (event.target === event.currentTarget) {
-							setIsLangModalOpen(false);
-						}
-					}}
-				>
-					<div className="vw-dlg is-langs">
-						<div className="vw-dlg-top">
-							<h2 id="viewer-lang-modal-title">{t('vw-language')}</h2>
+			<ModalOverlay
+				isOpen={isLangModalOpen}
+				role="dialog"
+				ariaLabelledBy="viewer-lang-modal-title"
+				onClose={() => setIsLangModalOpen(false)}
+			>
+				<div className="vw-dlg is-langs">
+					<div className="vw-dlg-top">
+						<h2 id="viewer-lang-modal-title">{t('vw-language')}</h2>
+						<button
+							type="button"
+							className="vw-x"
+							aria-label="Close"
+							onClick={() => setIsLangModalOpen(false)}
+						>
+							<Icon name="x" size={20} />
+						</button>
+					</div>
+					<div className="vw-langs" role="menu">
+						{AVAILABLE_LANGUAGES.map((lang) => (
 							<button
+								key={lang.code}
 								type="button"
-								className="vw-x"
-								aria-label="Close"
-								onClick={() => setIsLangModalOpen(false)}
+								role="menuitemradio"
+								aria-checked={currentLang === lang.code}
+								className={currentLang === lang.code ? 'on' : ''}
+								onClick={() => {
+									void i18nInstance.changeLanguage(lang.code);
+									setIsLangModalOpen(false);
+								}}
 							>
-								<Icon name="x" size={20} />
+								<span>{lang.name}</span>
+								<Icon name="check" size={16} />
 							</button>
-						</div>
-						<div className="vw-langs" role="menu">
-							{AVAILABLE_LANGUAGES.map((lang) => (
-								<button
-									key={lang.code}
-									type="button"
-									role="menuitemradio"
-									aria-checked={currentLang === lang.code}
-									className={currentLang === lang.code ? 'on' : ''}
-									onClick={() => {
-										void i18nInstance.changeLanguage(lang.code);
-										setIsLangModalOpen(false);
-									}}
-								>
-									<span>{lang.name}</span>
-									<Icon name="check" size={16} />
-								</button>
-							))}
-						</div>
+						))}
 					</div>
 				</div>
-			) : null}
+			</ModalOverlay>
 
 			<PrivacyControlDialog
 				isOpen={isPrivacyOpen}

@@ -1,5 +1,6 @@
 import type React from 'react';
 import { createPortal } from 'react-dom';
+import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import DeviceInfoCallout from './DeviceInfoCallout';
 import type { Device } from '../../../common/Device';
@@ -20,7 +21,7 @@ const AllowConnectionForDeviceAlert: React.FC<
 	if (!isOpen) return null;
 
 	return createPortal(
-		<div
+		<AppDialog
 			className="ce-dialog-backdrop class-allow-device-to-connect-alert"
 			role="alertdialog"
 			aria-modal="true"
@@ -61,14 +62,14 @@ const AllowConnectionForDeviceAlert: React.FC<
 						type="button"
 						className="dk-button dk-button--primary"
 						onClick={onConfirm}
-						autoFocus
+						data-initial-focus=""
 					>
 						<Icon name="check" size={18} />
 						<span>{t('allow')}</span>
 					</button>
 				</div>
 			</div>
-		</div>,
+		</AppDialog>,
 		document.body,
 	);
 };

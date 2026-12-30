@@ -79,6 +79,14 @@
 	line-height: 1.5;
 	color: var(--text-2);
 	text-wrap: pretty;
+	-webkit-user-select: text;
+	user-select: text;
+}
+.vw-dlg .vw-why,
+.vw-dlg .vw-data ul,
+.vw-dlg .vw-foot {
+	-webkit-user-select: text;
+	user-select: text;
 }
 .vw-foot {
 	text-align: center;

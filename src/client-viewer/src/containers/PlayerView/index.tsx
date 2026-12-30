@@ -72,6 +72,8 @@ function PlayerView({
 	const [videoSurface, setVideoSurface] = useState<HTMLDivElement | null>(null);
 	const [playbackBlocked, setPlaybackBlocked] = useState(false);
 	const [barVisible, setBarVisible] = useState(true);
+	const showBar = useCallback(() => setBarVisible(true), []);
+	const hideBar = useCallback(() => setBarVisible(false), []);
 	const [isAnyPanelOpen, setIsAnyPanelOpen] = useState(false);
 	const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const postRecoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -655,8 +657,8 @@ function PlayerView({
 				screenSharingSourceType={screenSharingSourceType}
 				myDeviceDetails={myDeviceDetails}
 				barVisible={barVisible}
-				onShowBar={() => setBarVisible(true)}
-				onHideBar={() => setBarVisible(false)}
+				onShowBar={showBar}
+				onHideBar={hideBar}
 				onPanelOpenChange={setIsAnyPanelOpen}
 			/>
 		</div>
