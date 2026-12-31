@@ -2489,6 +2489,16 @@ button.dk-pill {
 	width: min(440px, 100%);
 }
 
+/* buttons with long names: all as wide as the text above them */
+.dk-dialog__actions.ce-dialog-actions--stack {
+	flex-flow: column nowrap;
+	align-items: stretch;
+}
+
+.ce-dialog-actions--stack .dk-button {
+	width: 100%;
+}
+
 /* About panel */
 .ce-about {
 	display: flex;

@@ -42,7 +42,7 @@
 	transform: translateX(-160%) rotate(14deg);
 	animation: startup-light 3.2s linear 1.4s infinite;
 }
-.startup__name { display: grid; justify-items: center; gap: calc(var(--s) * .075); margin-top: calc(var(--s) * -.03); animation: startup-word 1.4s linear both; }
+.startup__name { display: grid; justify-content: center; justify-items: center; gap: calc(var(--s) * .075); margin-top: calc(var(--s) * -.03); animation: startup-word 1.4s linear both; }
 .startup__name svg { display: block; width: auto; overflow: visible; fill: currentColor; }
 .startup__name svg:first-child { height: calc(var(--s) * .196); }
 .startup__name svg:last-child { height: calc(var(--s) * .069); opacity: .74; }

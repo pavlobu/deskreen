@@ -62,15 +62,7 @@ const ScreenRecordingPermissionModal: React.FC<
 					</div>
 				</div>
 
-				<div className="dk-dialog__actions">
-					<button
-						type="button"
-						className="dk-button dk-button--secondary"
-						onClick={handleRestartApp}
-					>
-						<Icon name="refresh" size={18} />
-						<span>{t('screen-recording-permission-restart-app')}</span>
-					</button>
+				<div className="dk-dialog__actions ce-dialog-actions--stack">
 					<button
 						type="button"
 						className="dk-button dk-button--primary"
@@ -79,6 +71,14 @@ const ScreenRecordingPermissionModal: React.FC<
 					>
 						<Icon name="settings" size={18} />
 						<span>{t('screen-recording-permission-open-settings')}</span>
+					</button>
+					<button
+						type="button"
+						className="dk-button dk-button--secondary"
+						onClick={handleRestartApp}
+					>
+						<Icon name="refresh" size={18} />
+						<span>{t('screen-recording-permission-restart-app')}</span>
 					</button>
 				</div>
 			</div>
