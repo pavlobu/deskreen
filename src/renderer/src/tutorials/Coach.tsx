@@ -10,7 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import Icon from '@renderer/ui/Icon';
-import { type CoachId, type CoachStep, COACHES } from './coach';
+import { type CoachId, type CoachStep, COACHES } from './coaches';
 
 const STUCK_AFTER_MS = 45_000;
 const GAP = 20;

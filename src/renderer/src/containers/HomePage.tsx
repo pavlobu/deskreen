@@ -23,7 +23,7 @@ import TutorialsView, {
 	type TutorialRequest,
 } from '@renderer/views/TutorialsView';
 import Coach from '@renderer/tutorials/Coach';
-import type { CoachId, CoachStep } from '@renderer/tutorials/coach';
+import type { CoachId, CoachStep } from '@renderer/tutorials/coaches';
 import { BrandIcon, BrandWordmark } from '@renderer/ui/BrandLogo';
 import Icon, { type IconName } from '@renderer/ui/Icon';
 import { addNote, answerNote, readAllNotes, useNotes } from '@renderer/ui/notes';
