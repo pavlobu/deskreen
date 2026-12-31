@@ -1566,7 +1566,11 @@ button.dk-pill {
 	box-shadow: var(--shadow-lift);
 }
 
+/* beside the code without taking room, so that the code stays in the middle of the card */
 .ce-qr-actions {
+	position: absolute;
+	top: 0;
+	left: calc(100% + 10px);
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
