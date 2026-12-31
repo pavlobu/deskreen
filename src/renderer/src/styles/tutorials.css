@@ -576,8 +576,10 @@
 	display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
 }
 .ob-player-actions { flex: none; }
+/* In a small window the note goes to a row of its own, so the name has room and the cross stays last. */
 @media (max-width: 960px) {
-	.ob-player-tools .ob-safe { order: 1; white-space: normal; }
+	.ob-player-tools::after { content: ""; order: 1; flex-basis: 100%; }
+	.ob-player-tools .ob-safe { order: 2; white-space: normal; }
 	.ob-player-tools .ob-pt { flex-basis: 110px; }
 }
 .ob-pt { flex: 1 1 180px; min-width: 0; }
@@ -590,7 +592,7 @@
 .ob-pb { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 32vw, 376px); }
 .ob-stage { position: relative; overflow: hidden; min-height: 260px; }
 .ob-side { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--sidebar-bg); }
-.ob-steps { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 22px 12px; margin: 0; list-style: none; scrollbar-width: thin; scrollbar-gutter: stable; }
+.ob-steps { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 20px 22px 12px; margin: 0; list-style: none; scrollbar-width: thin; scrollbar-gutter: stable; }
 .ob-steps li { position: relative; display: flex; gap: 13px; padding-bottom: 8px; }
 .ob-steps li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 32px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--border); }
 .ob-steps li.is-done:not(:last-child)::before { background: rgba(var(--succ-rgb), .4); }
