@@ -166,7 +166,7 @@
 	"deskreen-ce-allows-only-one-client-at-same-time": "Deskreen CE는 동시에 하나의 시청 클라이언트만 연결할 수 있습니다.",
 	"this-will-be-available-only-in-pro-version": "두 개 이상의 기기를 연결하는 옵션은 Pro 버전에서만 사용할 수 있습니다.",
 	"screen-recording-permission-required": "화면 녹화 권한 필요",
-	"screen-recording-permission-message": "Deskreen는 화면을 공유하기 위해 화면 녹화 권한이 필요합니다. 시스템 설정 > 개인 정보 보호 및 보안 > 화면 녹화로 이동하여 Deskreen에 대한 액세스를 활성화하십시오. 권한을 부여한 후 앱을 다시 시작해야 할 수 있습니다.",
+	"screen-recording-permission-message": "Deskreen는 화면을 공유하기 위해 화면 녹화 권한이 필요합니다. 시스템 설정 > 개인 정보 보호 및 보안 > 화면 녹화로 이동하여 Deskreen에 대한 액세스를 활성화하십시오.",
 	"screen-recording-permission-restart-reminder": "화면 녹화 권한을 부여한 후 앱을 다시 시작해야 적용됩니다.",
 	"screen-recording-permission-open-settings": "시스템 설정 열기",
 	"screen-recording-permission-restart-app": "앱 다시 시작",

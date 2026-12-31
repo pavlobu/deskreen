@@ -167,7 +167,7 @@
 	"deskreen-ce-allows-only-one-client-at-same-time": "Deskreen CE sallii vain yhden katselulaitteen yhteyden kerrallaan.",
 	"this-will-be-available-only-in-pro-version": "Useamman kuin yhden laitteen liittämisvaihtoehto on saatavilla vain Pro-versiossa.",
 	"screen-recording-permission-required": "Näytön tallennuslupa vaaditaan",
-	"screen-recording-permission-message": "Deskreen vaatii näytön tallennusluvan näyttösi jakamiseen. Mene järjestelmäasetuksiin > Tietosuoja ja turvallisuus > Näytön tallennus ja ota käyttöön pääsy Deskreenlle. Sinun on ehkä käynnistettävä sovellus uudelleen luvan myöntämisen jälkeen.",
+	"screen-recording-permission-message": "Deskreen vaatii näytön tallennusluvan näyttösi jakamiseen. Mene järjestelmäasetuksiin > Tietosuoja ja turvallisuus > Näytön tallennus ja ota käyttöön pääsy Deskreenlle.",
 	"screen-recording-permission-restart-reminder": "Sinun on käynnistettävä sovellus uudelleen näytön tallennusluvan myöntämisen jälkeen, jotta se tulee voimaan.",
 	"screen-recording-permission-open-settings": "Avaa järjestelmäasetukset",
 	"screen-recording-permission-restart-app": "Käynnistä sovellus uudelleen",

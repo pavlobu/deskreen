@@ -166,7 +166,7 @@
 	"deskreen-ce-allows-only-one-client-at-same-time": "Deskreen CE tillåter endast en visningsklient ansluten åt gången.",
 	"this-will-be-available-only-in-pro-version": "Alternativet att ansluta fler än en enhet finns endast i Pro-versionen.",
 	"screen-recording-permission-required": "Skärminspelningstillstånd krävs",
-	"screen-recording-permission-message": "Deskreen kräver skärminspelningstillstånd för att dela din skärm. Gå till Systeminställningar > Integritet och säkerhet > Skärminspelning och aktivera åtkomst för Deskreen. Du kan behöva starta om appen efter att ha beviljat tillstånd.",
+	"screen-recording-permission-message": "Deskreen kräver skärminspelningstillstånd för att dela din skärm. Gå till Systeminställningar > Integritet och säkerhet > Skärminspelning och aktivera åtkomst för Deskreen.",
 	"screen-recording-permission-restart-reminder": "Du måste starta om appen efter att ha beviljat skärminspelningstillstånd för att det ska träda i kraft.",
 	"screen-recording-permission-open-settings": "Öppna Systeminställningar",
 	"screen-recording-permission-restart-app": "Starta om app",
