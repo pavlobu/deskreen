@@ -814,6 +814,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 								<Icon name="check" size={16} />
 								<span>{t('edition-b-guests')}</span>
 							</li>
+							<li>
+								<Icon name="check" size={16} />
+								<span>{t('edition-b-offline')}</span>
+							</li>
 						</ul>
 						<footer>
 							<PlanButton plan="conference" id="plan-get-conference" />

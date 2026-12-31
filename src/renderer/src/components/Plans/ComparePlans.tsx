@@ -43,6 +43,13 @@ const ComparePlans: React.FC = () => {
 					[t('vpn-access'), false, true, true, true],
 					[t('edition-row-bonjour'), false, true, true, true],
 					[t('edition-row-port'), false, true, true, true],
+					[
+						t('edition-addon-offline'),
+						false,
+						false,
+						t('edition-add-on'),
+						true,
+					],
 				],
 			},
 		];

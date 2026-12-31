@@ -68,6 +68,7 @@ export const getPlanBenefits = (plan: Plan, t: TFunction): string[] => {
 		conference: [
 			t('edition-b-trusted-no-limit'),
 			t('edition-b-guests'),
+			t('edition-b-offline'),
 		],
 	}[plan];
 	return [getEverythingIn(plan, t), ...news].filter(Boolean);
