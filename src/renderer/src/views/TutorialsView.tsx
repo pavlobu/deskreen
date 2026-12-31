@@ -1,9 +1,9 @@
 import type React from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PlanBadge, PlanButton } from '@renderer/components/Plans/PlanButton';
 import {
 	byId,
-	type GroupId,
 	getClosingScene,
 	GROUPS,
 	ORDER,
@@ -14,8 +14,12 @@ import {
 import Player from '@renderer/tutorials/Player';
 import { StageView } from '@renderer/tutorials/StageView';
 import TutorialSteps from '@renderer/tutorials/TutorialSteps';
-import { type TutorialTexts, useTutorialTexts } from '@renderer/tutorials/words';
-import Icon from '@renderer/ui/Icon';
+import {
+	type TutorialTexts,
+	useTutorialTexts,
+} from '@renderer/tutorials/words';
+import Icon, { type IconName } from '@renderer/ui/Icon';
+import { getPlanName, PLAN_ICONS, type Plan } from '@renderer/ui/plans';
 import {
 	markTutorialDone,
 	setFirstStepsHidden,
@@ -33,97 +37,145 @@ interface TutorialsViewProps {
 	onOpenCursorHighlight: () => void;
 	onOpenVideoSettings: () => void;
 	onStartTour: () => void;
+	onOpenPlans: () => void;
 	onStuck: () => void;
 }
 
 interface GuidesProps {
+	/** the tutorials of the chosen plan, or all */
+	tutorials: readonly TutorialDef[];
 	texts: TutorialTexts;
 	done: readonly string[];
 	onPlay: (id: string) => void;
 }
 
-const inGroup = (group: GroupId): TutorialDef[] =>
-	TUTORIALS.filter((tutorial) => tutorial.group === group);
+const FILTERS = (['community', 'pro', 'teams'] as const).map((plan) => ({
+	plan,
+	tutorials: TUTORIALS.filter((tutorial) => tutorial.plan === plan),
+}));
 
-const VisualGuides: React.FC<GuidesProps> = ({ texts, done, onPlay }) => {
+const WORDS: { icon: IconName; term: string; text: string; plan?: Plan }[] = [
+	{
+		icon: 'app-window',
+		term: 'shell-presentation-source',
+		text: 'onboarding-word-source',
+	},
+	{
+		icon: 'shield-check',
+		term: 'onboarding-trusted-device',
+		text: 'onboarding-word-trusted',
+		plan: 'pro',
+	},
+	{
+		icon: 'device-desktop-plus',
+		term: 'ce-nav-virtual-displays',
+		text: 'onboarding-word-virtual',
+		plan: 'pro',
+	},
+	{
+		icon: 'users',
+		term: 'logs-source-viewer',
+		text: 'onboarding-word-viewer',
+		plan: 'teams',
+	},
+];
+
+/** what stands above the tutorials of a bigger plan */
+const PlanHead: React.FC<{ plan: 'pro' | 'teams'; title: string }> = ({
+	plan,
+	title,
+}) => {
 	const { t } = useTranslation();
-	const [group, setGroup] = useState<GroupId | null>(null);
-	const chips = [
-		{ id: null, name: t('shell-devices-all'), count: TUTORIALS.length },
-		...GROUPS.map(({ id, key }) => ({
-			id,
-			name: t(key),
-			count: inGroup(id).length,
-		})),
-	];
 	return (
-		<>
-			<div
-				className="ob-vg-filters"
-				role="group"
-				aria-label={t('onboarding-filter-guides')}
-			>
-				{chips.map(({ id, name, count }) => (
-					<button
-						key={name}
-						type="button"
-						className="ob-vg-chip"
-						aria-pressed={group === id}
-						onClick={() => setGroup(id)}
-					>
-						{`${name} (${count})`}
-					</button>
-				))}
+		<header className="ob-plan-head">
+			<span className="edition-tile" data-plan={plan} aria-hidden="true">
+				<Icon name={PLAN_ICONS[plan]} size={20} />
+			</span>
+			<div>
+				<h3>
+					<span>{title}</span>
+					<PlanBadge plan={plan} />
+				</h3>
+				<p>{t(`ce-tut-${plan}-lead`)}</p>
 			</div>
-			<div className="ob-vg-list">
-				{(group ? inGroup(group) : TUTORIALS).map((tutorial) => (
-					<section className="ob-vg-card" key={tutorial.id}>
-						<header className="ob-vg-head">
-							<span className="ob-tile" aria-hidden="true">
-								<Icon name={tutorial.icon} size={20} />
-							</span>
-							<div className="ob-vg-head-text">
-								<h3>{t(`tutorial-${tutorial.id}-name`)}</h3>
-								<p>{texts.translate(tutorial.line)}</p>
-							</div>
-							<div className="ob-vg-head-acts">
-								{done.includes(tutorial.id) && (
-									<span className="dk-pill dk-pill--ok">
-										<Icon name="check" size={14} />
-										{t('shell-done')}
-									</span>
+			<PlanButton plan={plan} />
+		</header>
+	);
+};
+
+const VisualGuides: React.FC<GuidesProps> = ({
+	tutorials,
+	texts,
+	done,
+	onPlay,
+}) => {
+	const { t } = useTranslation();
+	return (
+		<div className="ob-vg-list">
+			{tutorials.map((tutorial) => (
+				<section
+					className="ob-vg-card"
+					key={tutorial.id}
+					data-plan={tutorial.plan}
+				>
+					<header className="ob-vg-head">
+						<span className="ob-tile" aria-hidden="true">
+							<Icon name={tutorial.icon} size={20} />
+						</span>
+						<div className="ob-vg-head-text">
+							<h3>
+								<span>{t(`tutorial-${tutorial.id}-name`)}</span>
+								{tutorial.plan !== 'community' && (
+									<PlanBadge plan={tutorial.plan} />
 								)}
-								<button
-									type="button"
-									className="dk-button dk-button--primary dk-button--sm"
-									onClick={() => onPlay(tutorial.id)}
-								>
-									<Icon name="player-play" size={15} />
-									{t('onboarding-mode-practice')}
-								</button>
-							</div>
-						</header>
-						<TutorialSteps tutorial={tutorial} texts={texts} />
-					</section>
-				))}
-			</div>
-		</>
+							</h3>
+							<p>{texts.translate(tutorial.line)}</p>
+						</div>
+						<div className="ob-vg-head-acts">
+							{done.includes(tutorial.id) && (
+								<span className="dk-pill dk-pill--ok">
+									<Icon name="check" size={14} />
+									{t('shell-done')}
+								</span>
+							)}
+							<button
+								type="button"
+								className={`dk-button dk-button--sm dk-button--${tutorial.plan === 'community' ? 'primary' : 'secondary'}`}
+								onClick={() => onPlay(tutorial.id)}
+							>
+								<Icon name="player-play" size={15} />
+								{t('onboarding-mode-practice')}
+							</button>
+							{tutorial.plan !== 'community' && (
+								<PlanButton plan={tutorial.plan} isSmall />
+							)}
+						</div>
+					</header>
+					<TutorialSteps tutorial={tutorial} texts={texts} />
+				</section>
+			))}
+		</div>
 	);
 };
 
 const Practice: React.FC<GuidesProps> = ({
+	tutorials,
 	texts: { words, translate },
 	done,
 	onPlay,
 }) => {
 	const { t } = useTranslation();
-	const next = byId(ORDER.find((id) => !done.includes(id)) ?? '');
+	const next = byId(
+		ORDER.find(
+			(id) => !done.includes(id) && tutorials.some((item) => item.id === id),
+		) ?? '',
+	);
 	const length = (tutorial: TutorialDef): string =>
 		t('onboarding-n-min', { n: tutorial.min });
 	return (
 		<>
 			{next ? (
-				<section className="ob-feat">
+				<section className="ob-feat" data-plan={next.plan}>
 					<div className="ob-feat-l">
 						<small className="ob-eye">
 							{t(
@@ -132,7 +184,10 @@ const Practice: React.FC<GuidesProps> = ({
 									: 'onboarding-start-with-this-one',
 							)}
 						</small>
-						<h2>{t(`tutorial-${next.id}-name`)}</h2>
+						<h2>
+							<span>{t(`tutorial-${next.id}-name`)}</span>
+							{next.plan !== 'community' && <PlanBadge plan={next.plan} />}
+						</h2>
 						<p className="ob-p">{translate(next.line)}</p>
 						<div className="ob-acts">
 							<button
@@ -169,21 +224,33 @@ const Practice: React.FC<GuidesProps> = ({
 				</section>
 			)}
 			{GROUPS.map(({ id: group, key }) => {
-				const list = inGroup(group).filter(({ id }) => id !== 'hello');
+				const list = tutorials.filter(
+					(item) => item.group === group && item.id !== 'hello',
+				);
+				if (list.length === 0) return null;
+				const { plan } = list[0];
 				const finished = list.filter(({ id }) => done.includes(id)).length;
 				return (
-					<div key={group}>
-						<div className="ob-gh">
-							<h3>{t(key)}</h3>
-							{finished > 0 && (
+					<section
+						key={group}
+						className={plan === 'community' ? undefined : 'ob-plan-group'}
+						data-plan={plan}
+					>
+						{plan === 'pro' || plan === 'teams' ? (
+							<PlanHead plan={plan} title={t(key)} />
+						) : (
+							<div className="ob-gh">
+								<h3>{t(key)}</h3>
 								<small>
-									{t('onboarding-n-of-total-done', {
-										n: finished,
-										total: list.length,
-									})}
+									{finished > 0
+										? t('onboarding-n-of-total-done', {
+												n: finished,
+												total: list.length,
+											})
+										: t('ce-included-in-ce')}
 								</small>
-							)}
-						</div>
+							</div>
+						)}
 						<div className="ob-grid">
 							{list.map((tutorial) => {
 								const isDone = done.includes(tutorial.id);
@@ -201,20 +268,37 @@ const Practice: React.FC<GuidesProps> = ({
 												zoom={0.9}
 												isThumb
 											/>
+											{plan !== 'community' && <PlanBadge plan={plan} />}
 										</div>
 										<div className="ob-card-b">
 											<b>{t(`tutorial-${tutorial.id}-name`)}</b>
 											<span>{translate(tutorial.line)}</span>
 											<small>
 												<Icon name={isDone ? 'check' : 'clock'} size={14} />
-												<span>{isDone ? t('shell-done') : length(tutorial)}</span>
+												<span>
+													{isDone ? t('shell-done') : length(tutorial)}
+												</span>
 											</small>
 										</div>
 									</button>
 								);
 							})}
+							{plan === 'teams' && (
+								<div className="ob-more-room" data-plan="conference">
+									<span
+										className="edition-tile"
+										data-plan="conference"
+										aria-hidden="true"
+									>
+										<Icon name={PLAN_ICONS.conference} size={20} />
+									</span>
+									<b>{t('ce-tut-conf-title')}</b>
+									<p>{t('ce-tut-conf-text')}</p>
+									<PlanButton plan="conference" isSmall />
+								</div>
+							)}
 						</div>
-					</div>
+					</section>
 				);
 			})}
 		</>
@@ -227,6 +311,7 @@ const TutorialsView: React.FC<TutorialsViewProps> = ({
 	onOpenCursorHighlight,
 	onOpenVideoSettings,
 	onStartTour,
+	onOpenPlans,
 	onStuck,
 }) => {
 	const { t } = useTranslation();
@@ -235,7 +320,10 @@ const TutorialsView: React.FC<TutorialsViewProps> = ({
 	const { isHidden } = useFirstSteps();
 	const [mode, setMode] = useState<'practice' | 'visual'>('practice');
 	const [playing, setPlaying] = useState(request?.id ?? null);
+	const [filter, setFilter] = useState<Plan | null>(null);
 	const tutorial = playing ? byId(playing) : undefined;
+	const tutorials =
+		FILTERS.find(({ plan }) => plan === filter)?.tutorials ?? TUTORIALS;
 
 	const openReal = (page: RealPage): void => {
 		setPlaying(null);
@@ -310,21 +398,64 @@ const TutorialsView: React.FC<TutorialsViewProps> = ({
 				</div>
 			</div>
 
+			<div
+				className="ob-vg-filters"
+				role="group"
+				aria-label={t('onboarding-filter-guides')}
+			>
+				<button
+					type="button"
+					className="ob-vg-chip"
+					aria-pressed={filter === null}
+					onClick={() => setFilter(null)}
+				>
+					{`${t('shell-devices-all')} (${TUTORIALS.length})`}
+				</button>
+				{FILTERS.map(({ plan, tutorials: { length } }) => (
+					<button
+						key={plan}
+						type="button"
+						className="ob-vg-chip"
+						data-plan={plan}
+						aria-pressed={filter === plan}
+						onClick={() => setFilter(plan)}
+					>
+						<Icon name={PLAN_ICONS[plan]} size={16} />
+						{`${getPlanName(plan, t)} (${length})`}
+					</button>
+				))}
+			</div>
+
 			{mode === 'visual' ? (
-				<VisualGuides texts={texts} done={done} onPlay={setPlaying} />
+				<VisualGuides
+					tutorials={tutorials}
+					texts={texts}
+					done={done}
+					onPlay={setPlaying}
+				/>
 			) : (
-				<Practice texts={texts} done={done} onPlay={setPlaying} />
+				<Practice
+					tutorials={tutorials}
+					texts={texts}
+					done={done}
+					onPlay={setPlaying}
+				/>
 			)}
 
 			<div className="ob-gh">
 				<h3>{t('onboarding-words-you-will-meet')}</h3>
 			</div>
 			<dl className="ob-words">
-				<div>
-					<Icon name="app-window" size={20} />
-					<dt>{t('shell-presentation-source')}</dt>
-					<dd>{t('onboarding-word-source')}</dd>
-				</div>
+				{WORDS.map(({ icon, term, text, plan }) => (
+					<div key={term}>
+						<Icon name={icon} size={20} />
+						<dt>
+							{t(term)}
+							{plan && <PlanBadge plan={plan} />}
+						</dt>
+						<dd>{t(text)}</dd>
+					</div>
+				))}
 			</dl>
 
 			<div className="ob-foot">
@@ -358,6 +489,10 @@ const TutorialsView: React.FC<TutorialsViewProps> = ({
 					onDone={markTutorialDone}
 					onPlay={setPlaying}
 					onReal={openReal}
+					onOpenPlans={() => {
+						setPlaying(null);
+						onOpenPlans();
+					}}
 				/>
 			)}
 		</section>

@@ -7,7 +7,14 @@ import {
 	useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PlanBadge, PlanButton } from '@renderer/components/Plans/PlanButton';
 import Icon from '@renderer/ui/Icon';
+import {
+	getPlanBenefits,
+	getPlanDevicesText,
+	getPlanName,
+	openPlan,
+} from '@renderer/ui/plans';
 import {
 	byId,
 	lastView,
@@ -33,6 +40,7 @@ interface PlayerProps {
 	onDone: (id: string) => void;
 	onPlay: (id: string) => void;
 	onReal: (page: RealPage) => void;
+	onOpenPlans: () => void;
 }
 
 /** Plays one tutorial over the whole window. Nothing in it touches the real sharing. */
@@ -44,6 +52,7 @@ const Player: React.FC<PlayerProps> = ({
 	onDone,
 	onPlay,
 	onReal,
+	onOpenPlans,
 }) => {
 	const { t } = useTranslation();
 	const dialogRef = useRef<HTMLDialogElement>(null);
@@ -114,8 +123,7 @@ const Player: React.FC<PlayerProps> = ({
 	}, [finish, onDone, tutorial.id]);
 
 	const go = useCallback(
-		(next: number) =>
-			setIndex(Math.max(0, Math.min(steps.length, next))),
+		(next: number) => setIndex(Math.max(0, Math.min(steps.length, next))),
 		[steps.length],
 	);
 
@@ -143,14 +151,18 @@ const Player: React.FC<PlayerProps> = ({
 	};
 
 	const close = (): void => dialogRef.current?.close();
+	const plan = tutorial.plan === 'community' ? null : tutorial.plan;
+	const open = [tutorial.end.go ?? '', ...ORDER].filter(
+		(id) => id && id !== tutorial.id && !done.includes(id),
+	);
+	// who looks at a bigger plan sees the rest of it next
 	const next = byId(
-		(tutorial.end.go && !done.includes(tutorial.end.go)
-			? tutorial.end.go
-			: ORDER.find((id) => id !== tutorial.id && !done.includes(id))) ??
-			ORDER[0],
+		(plan && open.find((id) => byId(id)?.plan === plan)) ||
+			(open[0] ?? ORDER[0]),
 	);
 	const nextName = next ? t(`tutorial-${next.id}-name`) : '';
 	const { real, needs } = tutorial;
+	const [everythingIn, ...benefits] = plan ? getPlanBenefits(plan, t) : [];
 
 	return (
 		<dialog
@@ -160,7 +172,10 @@ const Player: React.FC<PlayerProps> = ({
 			onClose={onClose}
 			onKeyDown={handleKey}
 		>
-			<section className={`ob-play${isEnd ? ' is-end' : ''}`}>
+			<section
+				className={`ob-play${isEnd ? ' is-end' : ''}`}
+				data-plan={tutorial.plan}
+			>
 				<header className="ob-ph">
 					<div className="ob-player-tools">
 						<button
@@ -173,6 +188,7 @@ const Player: React.FC<PlayerProps> = ({
 						</button>
 						<div className="ob-pt">
 							<b>{title}</b>
+							{plan && <PlanBadge plan={plan} />}
 						</div>
 						<button
 							type="button"
@@ -180,9 +196,16 @@ const Player: React.FC<PlayerProps> = ({
 							aria-pressed={isOverview}
 							onClick={() => setIsOverview((current) => !current)}
 						>
-							<Icon name={isOverview ? 'player-play' : 'layout-grid'} size={16} />
+							<Icon
+								name={isOverview ? 'player-play' : 'layout-grid'}
+								size={16}
+							/>
 							<span>
-								{t(isOverview ? 'onboarding-mode-practice' : 'onboarding-all-steps')}
+								{t(
+									isOverview
+										? 'onboarding-mode-practice'
+										: 'onboarding-all-steps',
+								)}
 							</span>
 						</button>
 						<span className="ob-safe">
@@ -237,7 +260,11 @@ const Player: React.FC<PlayerProps> = ({
 										<li
 											key={item.t}
 											className={
-												at === index ? 'is-on' : at < index ? 'is-done' : undefined
+												at === index
+													? 'is-on'
+													: at < index
+														? 'is-done'
+														: undefined
 											}
 											aria-current={at === index ? 'step' : undefined}
 										>
@@ -279,6 +306,41 @@ const Player: React.FC<PlayerProps> = ({
 										</span>
 										<h2>{translate(tutorial.end.t)}</h2>
 										<p>{translate(tutorial.end.x)}</p>
+										{plan && (
+											<section className="ob-offer">
+												<h3>
+													{t('ce-tut-offer-title', {
+														plan: getPlanName(plan, t),
+													})}
+												</h3>
+												<ul className="edition-benefits">
+													{[
+														everythingIn,
+														getPlanDevicesText(plan, t),
+														benefits[0],
+													].map((text) => (
+														<li key={text}>
+															<Icon name="check" size={17} />
+															<span>{text}</span>
+														</li>
+													))}
+												</ul>
+												<PlanButton plan={plan} id="tutorial-get-plan" />
+												<button
+													type="button"
+													className="ob-link"
+													onClick={
+														plan === 'teams'
+															? () => openPlan('conference')
+															: onOpenPlans
+													}
+												>
+													{plan === 'teams'
+														? `${t('ce-tut-conf-title')} ${t('ce-get-conference')}`
+														: t('ce-compare-plans')}
+												</button>
+											</section>
+										)}
 										{real && (
 											<button
 												type="button"
@@ -291,10 +353,12 @@ const Player: React.FC<PlayerProps> = ({
 										)}
 										{real && needs && (
 											<p className="ob-need">
-												{t('onboarding-you-need-what', { what: translate(needs) })}
+												{t('onboarding-you-need-what', {
+													what: translate(needs),
+												})}
 											</p>
 										)}
-										{next && !real && (
+										{next && !real && !plan && (
 											<button
 												type="button"
 												className="dk-button dk-button--primary"
@@ -306,7 +370,7 @@ const Player: React.FC<PlayerProps> = ({
 												<Icon name="arrow-right" size={18} />
 											</button>
 										)}
-										{next && real && (
+										{next && (real || plan) && (
 											<button
 												type="button"
 												className="ob-nx"
@@ -316,7 +380,12 @@ const Player: React.FC<PlayerProps> = ({
 													<Icon name={next.icon} size={20} />
 												</span>
 												<span>
-													<small>{t('onboarding-next-tutorial')}</small>
+													<small>
+														{t('onboarding-next-tutorial')}
+														{next.plan !== 'community' && (
+															<PlanBadge plan={next.plan} />
+														)}
+													</small>
 													<b>{nextName}</b>
 												</span>
 												<Icon name="chevron-right" size={18} />
@@ -331,35 +400,45 @@ const Player: React.FC<PlayerProps> = ({
 										</button>
 									</div>
 								) : (
-									<div className="ob-nav">
-										<button
-											type="button"
-											className="dk-button dk-button--secondary dk-button--sm"
-											onClick={() => (index > 0 ? go(index - 1) : close())}
-										>
-											{t('shell-back')}
-										</button>
-										<span>
-											{t('onboarding-n-of-total', {
-												n: index + 1,
-												total: steps.length,
-											})}
-										</span>
-										<button
-											type="button"
-											className={`dk-button dk-button--sm dk-button--${step?.free ? 'primary' : 'secondary'}`}
-											onClick={() => go(index + 1)}
-										>
+									<>
+										{plan && (
+											<div className="ob-plan-strip">
+												<span>
+													{t('ce-tut-strip', { plan: getPlanName(plan, t) })}
+												</span>
+												<PlanButton plan={plan} isSmall />
+											</div>
+										)}
+										<div className="ob-nav">
+											<button
+												type="button"
+												className="dk-button dk-button--secondary dk-button--sm"
+												onClick={() => (index > 0 ? go(index - 1) : close())}
+											>
+												{t('shell-back')}
+											</button>
 											<span>
-												{t(
-													index === steps.length - 1 && !step?.at.tap
-														? 'onboarding-finish'
-														: 'onboarding-next',
-												)}
+												{t('onboarding-n-of-total', {
+													n: index + 1,
+													total: steps.length,
+												})}
 											</span>
-											<Icon name="arrow-right" size={16} />
-										</button>
-									</div>
+											<button
+												type="button"
+												className={`dk-button dk-button--sm dk-button--${step?.free ? 'primary' : 'secondary'}`}
+												onClick={() => go(index + 1)}
+											>
+												<span>
+													{t(
+														index === steps.length - 1 && !step?.at.tap
+															? 'onboarding-finish'
+															: 'onboarding-next',
+													)}
+												</span>
+												<Icon name="arrow-right" size={16} />
+											</button>
+										</div>
+									</>
 								)}
 							</div>
 						</aside>

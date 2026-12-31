@@ -335,6 +335,10 @@
 .w-sr svg{flex:none}
 .st .w-sr.hot{color:#EEF1FA;background:rgba(111,143,242,.3)}
 .w-tools .is-tap,.w-sheet .is-tap{position:relative}
+.sd-lap .w-br .w-half{position:absolute;inset:0;width:auto;margin:0;aspect-ratio:auto}.sd-lap .w-br .w-tools{position:relative;z-index:6;margin:8px 10px 0}.sd-lap .w-br.is-top .w-sheet,.sd-lap .w-menu{top:50px;bottom:auto;left:auto;right:10px;width:210px}.sd-phone .w-menu{bottom:46px}
+.w-new{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;background:#1B1F2E;color:#EEF1FA;font-size:calc(12px * var(--stage-scale, 1));font-weight:700;line-height:1;white-space:nowrap;z-index:7}
+.w-new svg{color:#3DD68C}
+.sd-lap .w-m .w-in{max-width:260px}
 .sd-phone .w-m .w-lk{height:auto;min-height:34px;padding:5px 8px;font-size:calc(10.5px * var(--stage-scale, 1));line-height:1.15;text-align:left}
 .sd-phone .w-lk .u-sw{flex:none;margin-left:auto;transform:scale(.75);transform-origin:right center}
 .sd-phone:not(.turn) .w-apps{grid-template-columns:repeat(3,30px);gap:14px 10px}
@@ -499,6 +503,7 @@
 .ob-gh { display: flex; align-items: baseline; gap: 12px; margin: 12px 0 0; }
 .ob-gh h3 { margin: 0; font-size: 19px; line-height: 1.2; letter-spacing: -.01em; color: var(--text-strong); }
 .ob-gh small { font-size: 13.5px; color: var(--text-2); }
+.ob-gh + .ob-grid { margin-top: 12px; }
 .ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); gap: 16px; }
 .ob-card {
 	display: flex; flex-direction: column; padding: 0; border-radius: 16px; border: 1px solid var(--border);
@@ -640,6 +645,69 @@
 	animation: ob-cheer 1.5s cubic-bezier(.3, .1, .2, 1) both; animation-delay: calc(var(--i) * 110ms);
 }
 @keyframes ob-cheer { 0% { translate: -60% 0; opacity: 0; } 25% { opacity: 1; } 100% { translate: 330% 0; opacity: 0; } }
+
+/* ---- Tutorials of Pro and Teams: the colors of the plan come from [data-plan] ---- */
+.ob-lib .edition-badge, .ob-player-dialog .edition-badge, .ob-coach .edition-badge { flex: none; gap: 5px; margin: 0; letter-spacing: 0; }
+.ob-lib .edition-badge > svg, .ob-player-dialog .edition-badge > svg, .ob-coach .edition-badge > svg { display: block; }
+.ob-vg-chip[data-plan] svg { color: var(--ed-text); }
+.ob-vg-chip[data-plan]:not([data-plan="community"])[aria-pressed="true"] { border-color: var(--ed-line); background: var(--ed-soft); color: var(--ed-text); }
+.ob-feat h2, .ob-plan-head h3, .ob-vg-head-text h3, .ob-words dt, .ob-coach[data-plan] > b { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.ob-feat:is([data-plan="pro"], [data-plan="teams"]) {
+	border-color: var(--ed-line);
+	background: linear-gradient(120deg, rgba(var(--ed-glow), .22), rgba(var(--ed-glow), .06) 55%, transparent 85%), var(--surface);
+}
+.ob-plan-group {
+	display: flex; flex-direction: column; gap: 16px; margin-top: 8px; padding: 18px 20px 20px;
+	border: 1px solid var(--ed-line); border-radius: 20px;
+	background: linear-gradient(160deg, rgba(var(--ed-glow), .16), rgba(var(--ed-glow), .04) 45%, transparent 80%), var(--surface);
+}
+.ob-plan-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; }
+.ob-plan-head > div { flex: 1 1 260px; min-width: 0; }
+.ob-plan-head h3 { margin: 0; font-size: 19px; line-height: 1.2; letter-spacing: -.01em; color: var(--text-strong); }
+.ob-plan-head p { margin: 4px 0 0; font-size: 14.5px; line-height: 1.4; color: var(--text-2); }
+.ob-plan-group .ob-card { background: var(--surface-solid); }
+.ob-plan-group .ob-card:hover { border-color: rgba(var(--ed-glow), .8); }
+.ob-plan-group .ob-thumb { background: linear-gradient(160deg, rgba(var(--ed-glow), .26), rgba(var(--ed-glow), .08) 60%, transparent); }
+.ob-thumb > .edition-badge {
+	position: absolute; z-index: 8; top: 10px; right: 10px; height: 24px; padding: 0 10px 0 8px; border: 0;
+	background: var(--ed-fill); color: #ffffff; font-size: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, .28);
+}
+/* the place after the last tutorial of Teams: the next bigger plan */
+.ob-more-room {
+	display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; padding: 18px;
+	border: 1px dashed var(--ed-line); border-radius: 16px; background: var(--ed-soft);
+}
+.ob-more-room b { font-size: 17px; line-height: 1.25; color: var(--text-strong); }
+.ob-more-room p { margin: 0 0 6px; font-size: 14px; line-height: 1.4; color: var(--text-2); }
+
+.ob-pt { display: flex; align-items: center; gap: 10px; }
+.ob-nx small { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 3px; }
+.ob-plan-strip {
+	display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 18px;
+	border-top: 1px solid var(--ed-line); background: var(--ed-soft); font-size: 13.5px; line-height: 1.35; color: var(--text);
+}
+.ob-plan-strip > span { flex: 1 1 140px; }
+.ob-offer {
+	display: flex; flex-direction: column; gap: 12px; align-self: stretch; margin-top: 6px; padding: 16px;
+	border: 1px solid var(--ed-line); border-radius: 16px;
+	background: linear-gradient(160deg, rgba(var(--ed-glow), .2), rgba(var(--ed-glow), .06)), var(--surface);
+}
+.ob-offer h3 { margin: 0; font-size: 17px; line-height: 1.25; color: var(--text-strong); }
+.ob-offer .edition-benefits { gap: 7px; margin: 0; padding: 0; list-style: none; }
+.ob-offer .edition-benefits li { font-size: 14px; }
+.ob-offer .edition-get { width: 100%; justify-content: center; }
+.ob-play:not([data-plan="community"]) .ob-end { gap: 9px; }
+.ob-play:not([data-plan="community"]) .ob-end .ob-ring { width: 44px; height: 44px; margin: 0; }
+@media (max-height: 700px) { .ob-play:not([data-plan="community"]) .ob-end { padding-block: 16px; } .ob-play:not([data-plan="community"]) .ob-end .ob-ring { display: none; } .ob-play:not([data-plan="community"]) .ob-end h2 { font-size: 21px; } }
+
+.ob-mark[data-plan], [data-theme="light"] .ob-mark[data-plan] {
+	border-color: rgb(var(--ed-glow)); animation-name: ob-mark-plan;
+	box-shadow: 0 0 0 5px rgba(var(--ed-glow), .24), 0 0 26px rgba(var(--ed-glow), .55);
+}
+@keyframes ob-mark-plan { 50% { box-shadow: 0 0 0 10px rgba(var(--ed-glow), .1), 0 0 34px rgba(var(--ed-glow), .65); } }
+.ob-coach[data-plan], .ob-coach[data-plan] .ob-tick { border-color: var(--ed-line); }
+.ob-coach-more { padding-top: 7px; border-top: 1px solid var(--divider); color: var(--text) !important; }
+.ob-coach-offer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 /* ---- Live Hints / Coach overlay ---- */
 .ob-coach-layer { position: fixed; inset: 0; z-index: 58; pointer-events: none; }

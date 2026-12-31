@@ -522,6 +522,15 @@ export default function HomePage(): React.ReactElement {
 
 	const closeCoach = useCallback((): void => setCoach(null), []);
 
+	const openTutorial = useCallback(
+		(id: string): void => {
+			setCoach(null);
+			setTutorial({ id });
+			navigateToAppPage('tutorials');
+		},
+		[navigateToAppPage],
+	);
+
 	const toggleCollapsed = useCallback((): void => {
 		setCollapsed((prev) => {
 			const next = !prev;
@@ -857,7 +866,11 @@ export default function HomePage(): React.ReactElement {
 							<div className="edition-offers">
 								{SIDEBAR_OFFERS.filter((plan) => !dismissedOffers[plan]).map(
 									(plan) => (
-										<div className="edition-offer" key={plan}>
+										<div
+											className="edition-offer"
+											key={plan}
+											data-coach={`nav-get-${plan}`}
+										>
 											<button
 												id={plan === 'pro' ? 'top-panel-donate-button' : undefined}
 												type="button"
@@ -1067,10 +1080,7 @@ export default function HomePage(): React.ReactElement {
 							onOpenVirtualDisplaysPreview={() =>
 								navigateToAppPage('virtual-displays')
 							}
-							onOpenTutorial={(id) => {
-								setTutorial({ id });
-								navigateToAppPage('tutorials');
-							}}
+							onOpenTutorial={openTutorial}
 							onStartFirstShare={startFirstShare}
 						/>
 					) : page === 'notifications' ? (
@@ -1089,6 +1099,7 @@ export default function HomePage(): React.ReactElement {
 								navigateToAppPage('welcome');
 								setCoach('ui-tour');
 							}}
+							onOpenPlans={() => openSettings('plans')}
 							onStuck={() => setIsHelpOpen(true)}
 						/>
 					) : page === 'trusted-devices' && !isTrustedOn ? (
@@ -1131,11 +1142,13 @@ export default function HomePage(): React.ReactElement {
 					) : page === 'presentation' ? (
 						<EditionPreviewView
 							feature="presentation"
+							onOpenTutorial={openTutorial}
 							onOpenPlans={() => openSettings('plans')}
 						/>
 					) : page === 'virtual-displays' ? (
 						<EditionPreviewView
 							feature="virtual-displays"
+							onOpenTutorial={openTutorial}
 							onOpenPlans={() => openSettings('plans')}
 						/>
 					) : (
@@ -1229,6 +1242,7 @@ export default function HomePage(): React.ReactElement {
 					id={coach}
 					onStep={showCoachStep}
 					onStuck={() => setIsHelpOpen(true)}
+					onOpenTutorial={openTutorial}
 					onClose={closeCoach}
 				/>
 			) : null}

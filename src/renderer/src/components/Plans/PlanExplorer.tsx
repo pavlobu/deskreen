@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FIRST_OF_PLAN } from '@renderer/tutorials/content';
 import Icon, { type IconName } from '@renderer/ui/Icon';
 import {
 	getPlanBenefits,
@@ -28,10 +29,14 @@ const SEATS = 30;
 interface PlanExplorerProps {
 	/** the plan that is shown first */
 	start?: Plan;
+	onOpenTutorial: (id: string) => void;
 }
 
 /** "How many devices should see your screen?" the slider answers with the edition that fits. */
-const PlanExplorer: React.FC<PlanExplorerProps> = ({ start = 'pro' }) => {
+const PlanExplorer: React.FC<PlanExplorerProps> = ({
+	start = 'pro',
+	onOpenTutorial,
+}) => {
 	const { t } = useTranslation();
 	const id = useId();
 	const [devices, setDevices] = useState(PLAN_DEVICES[start]);
@@ -156,6 +161,16 @@ const PlanExplorer: React.FC<PlanExplorerProps> = ({ start = 'pro' }) => {
 					) : (
 						<PlanButton plan={plan} />
 					)}
+					{plan === 'pro' || plan === 'teams' ? (
+						<button
+							type="button"
+							className="dk-button dk-button--secondary"
+							onClick={() => onOpenTutorial(FIRST_OF_PLAN[plan])}
+						>
+							<Icon name="player-play" size={17} />
+							<span>{t('ce-tut-try')}</span>
+						</button>
+					) : null}
 				</div>
 			</div>
 		</section>

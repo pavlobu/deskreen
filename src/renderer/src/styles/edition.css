@@ -3024,3 +3024,7 @@ button.dk-pill {
 .ce-dialog-panel .ce-row-actions {
 	flex: 1 0 auto;
 }
+
+.plan-explorer__action > * + * {
+	margin-top: 8px;
+}

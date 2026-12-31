@@ -1,3 +1,5 @@
+import type { PaidPlan } from '@renderer/ui/plans';
+
 export interface CoachStep {
 	/** the element with this word in data-coach */
 	find: string;
@@ -7,6 +9,12 @@ export interface CoachStep {
 	wait?: string;
 	isEnd?: boolean;
 	opensTutorials?: boolean;
+	/** the plan that adds this, with a way to get it */
+	plan?: PaidPlan;
+	/** what the other plans do here, below the text */
+	more?: string;
+	/** the tutorial that shows it */
+	tutorial?: string;
 }
 
 export type CoachId = 'ui-tour' | 'first-share';
@@ -23,12 +31,22 @@ const tour = (
 	title: string,
 	text: string,
 	side: CoachStep['side'] = 'right',
+	extra: Partial<CoachStep> = {},
 ): CoachStep => ({
 	find,
 	title,
 	text: `onboarding-tour-${text}-text`,
 	side,
 	opensTutorials: find === 'nav-tutorial',
+	...extra,
+});
+
+const offer = (plan: 'pro' | 'teams'): CoachStep => ({
+	find: `nav-get-${plan}`,
+	title: `ce-get-${plan}`,
+	text: `ce-tour-get-${plan}-text`,
+	side: 'right',
+	plan,
 });
 
 const hint = (
@@ -55,15 +73,27 @@ export const COACHES: Record<CoachId, CoachDef> = {
 				'onboarding-tour-sidebar-toggle-title',
 				'sidebar-toggle',
 			),
-			tour('nav-presentation', 'ce-nav-presentation', 'presentation'),
+			tour('nav-presentation', 'ce-nav-presentation', 'presentation', 'right', {
+				plan: 'teams',
+				tutorial: 'present',
+			}),
 			{
 				find: 'nav-trusted',
 				title: 'ce-nav-trusted-devices',
 				text: 'ce-trusted-devices-desc',
 				side: 'right',
 			},
-			tour('nav-connected', 'connected-devices', 'connected'),
-			tour('nav-displays', 'ce-nav-virtual-displays', 'displays'),
+			tour('nav-connected', 'connected-devices', 'connected', 'right', {
+				plan: 'pro',
+				more: 'ce-tour-connected-plans',
+				tutorial: 'connected',
+			}),
+			tour('nav-displays', 'ce-nav-virtual-displays', 'displays', 'right', {
+				plan: 'pro',
+				tutorial: 'second-monitor',
+			}),
+			offer('pro'),
+			offer('teams'),
 			tour('nav-tutorial', 'onboarding-tutorials', 'tutorials'),
 			tour('nav-help', 'ce-help-support', 'help'),
 			tour('nav-settings', 'settings', 'settings'),

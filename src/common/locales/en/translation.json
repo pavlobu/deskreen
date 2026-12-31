@@ -608,5 +608,15 @@
 	"ce-row-old-devices": "Old phones, tablets and TVs",
 	"ce-keep-source": "Share the same source next time",
 	"open-source-title": "Open source licenses",
-	"open-source-line": "Deskreen CE is built with these open source projects. Thank you to everybody who works on them."
+	"open-source-line": "Deskreen CE is built with these open source projects. Thank you to everybody who works on them.",
+	"ce-tut-pro-lead": "Play them here for free. With Pro they work on your own devices.",
+	"ce-tut-teams-lead": "Play them here for free. With Teams a whole room can follow.",
+	"ce-tut-strip": "Part of {{plan}}. You can try it here for free.",
+	"ce-tut-offer-title": "Do this for real with {{plan}}",
+	"ce-tut-conf-title": "More than 25 people?",
+	"ce-tut-conf-text": "Everything in Teams, and no limit on viewing devices. For big rooms and events.",
+	"ce-tut-try": "Try it in a tutorial",
+	"ce-tour-connected-plans": "Community shows your screen on 1 device. Pro connects up to 5, Teams up to 25.",
+	"ce-tour-get-pro-text": "Everything in Community, and up to 5 devices at once, virtual displays, remote control and no password on devices you trust.",
+	"ce-tour-get-teams-text": "Everything in Pro, and up to 25 devices at once, with Presentation Mode for rooms, classes and meetings."
 }

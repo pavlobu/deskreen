@@ -131,7 +131,9 @@ const WelcomeView: React.FC<WelcomeViewProps> = ({
 				/>
 			)}
 
-			{activeDevice ? <PlanLadder /> : <PlanExplorer />}
+			{activeDevice ? <PlanLadder /> : (
+				<PlanExplorer onOpenTutorial={onOpenTutorial} />
+			)}
 
 			<div className="ce-home__ways">
 				{ways.map(({ icon, plan, title, text, onOpen }) => (

@@ -595,5 +595,21 @@
 	"ce-row-old-devices": "Vanhat puhelimet, tabletit ja televisiot",
 	"ce-keep-source": "Jaa sama lähde ensi kerralla",
 	"open-source-title": "Avoimen lähdekoodin lisenssit",
-	"open-source-line": "Deskreen CE on rakennettu näiden avoimen lähdekoodin projektien avulla. Kiitos kaikille niiden tekijöille."
+	"open-source-line": "Deskreen CE on rakennettu näiden avoimen lähdekoodin projektien avulla. Kiitos kaikille niiden tekijöille.",
+	"ce-tut-pro-lead": "Kokeile niitä täällä ilmaiseksi. Prolla ne toimivat omilla laitteillasi.",
+	"ce-tut-teams-lead": "Kokeile niitä täällä ilmaiseksi. Teamsilla koko huone voi seurata.",
+	"ce-tut-strip": "Sisältyy pakettiin {{plan}}. Täällä voit kokeilla sitä ilmaiseksi.",
+	"ce-tut-offer-title": "Tee tämä oikeasti: {{plan}}",
+	"ce-tut-conf-title": "Yli 25 ihmistä?",
+	"ce-tut-conf-text": "Kaikki, mitä Teams sisältää, eikä rajaa katselulaitteille. Suuriin tiloihin ja tapahtumiin.",
+	"ce-tut-try": "Kokeile opasteessa",
+	"ce-tour-connected-plans": "Community näyttää näyttösi 1 laitteella. Pro yhdistää jopa 5 ja Teams jopa 25.",
+	"ce-tour-get-pro-text": "Kaikki, mitä Community sisältää, ja jopa 5 laitetta samaan aikaan, virtuaalinäytöt, etäohjaus eikä salasanaa luotetuilla laitteilla.",
+	"ce-tour-get-teams-text": "Kaikki, mitä Pro sisältää, ja jopa 25 laitetta samaan aikaan sekä esitystila huoneisiin, tunneille ja kokouksiin.",
+	"device-connection-id": "Laitteen yhteystunnus",
+	"no-wifi-and-lan-connection": "Ei Wi-Fi- tai LAN-yhteyttä.",
+	"deskreen-ce-works-only-with-wifi-and-lan-networks": "Deskreen CE toimii vain Wi-Fi- ja LAN-verkoissa.",
+	"waiting-for-connection": "Odotetaan yhteyttä.",
+	"go-back": "Takaisin",
+	"this-screen-source-will-be-seen-by-the-client": "Yhdistetty laite näkee tämän näyttölähteen"
 }

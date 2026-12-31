@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { PlanBadge, PlanButton } from '@renderer/components/Plans/PlanButton';
 import Icon from '@renderer/ui/Icon';
 import { type CoachId, type CoachStep, COACHES } from './coaches';
 
@@ -21,6 +22,7 @@ interface CoachProps {
 	id: CoachId;
 	onStep: (step: CoachStep) => void;
 	onStuck: () => void;
+	onOpenTutorial: (id: string) => void;
 	onClose: () => void;
 }
 
@@ -34,15 +36,19 @@ interface Layout {
 }
 
 const findTarget = (name: string): HTMLElement | undefined =>
-	[
-		...document.querySelectorAll<HTMLElement>(`[data-coach~="${name}"]`),
-	].find((element) => element.checkVisibility());
+	[...document.querySelectorAll<HTMLElement>(`[data-coach~="${name}"]`)].find(
+		(element) => element.checkVisibility(),
+	);
 
 /** hints must lie above an open dialog, everything outside of it can't be pressed */
 const getHost = (): Element =>
 	[...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body;
 
-function place(target: HTMLElement, card: HTMLElement, wanted: CoachStep['side']): Layout {
+function place(
+	target: HTMLElement,
+	card: HTMLElement,
+	wanted: CoachStep['side'],
+): Layout {
 	const rect = target.getBoundingClientRect();
 	const { innerWidth, innerHeight } = window;
 	const { offsetWidth: width, offsetHeight: height } = card;
@@ -85,14 +91,18 @@ function place(target: HTMLElement, card: HTMLElement, wanted: CoachStep['side']
 			ring,
 			side,
 			left,
-			top: clampY(side === 'below' ? panel.bottom + 14 : panel.top - height - 14),
+			top: clampY(
+				side === 'below' ? panel.bottom + 14 : panel.top - height - 14,
+			),
 			tick: Math.max(26, Math.min(width - 26, middle - left)),
 		};
 	}
 
-	if (side === 'below' && rect.bottom + GAP + height > innerHeight - 10) side = 'above';
+	if (side === 'below' && rect.bottom + GAP + height > innerHeight - 10)
+		side = 'above';
 	if (side === 'above' && rect.top - GAP - height < 10) side = 'below';
-	if (side === 'right' && rect.right + GAP + width > innerWidth - 10) side = 'left';
+	if (side === 'right' && rect.right + GAP + width > innerWidth - 10)
+		side = 'left';
 	if (side === 'left' && rect.left - GAP - width < 10) side = 'below';
 
 	if (side === 'right' || side === 'left') {
@@ -118,7 +128,13 @@ function place(target: HTMLElement, card: HTMLElement, wanted: CoachStep['side']
 	};
 }
 
-const Coach: React.FC<CoachProps> = ({ id, onStep, onStuck, onClose }) => {
+const Coach: React.FC<CoachProps> = ({
+	id,
+	onStep,
+	onStuck,
+	onOpenTutorial,
+	onClose,
+}) => {
 	const { t } = useTranslation();
 	const { name, isTour, steps: allSteps } = COACHES[id];
 	// the folded button for the sidebar is missing in a narrow window
@@ -210,6 +226,7 @@ const Coach: React.FC<CoachProps> = ({ id, onStep, onStuck, onClose }) => {
 			{layout ? (
 				<div
 					className="ob-mark"
+					data-plan={step.plan}
 					aria-hidden="true"
 					style={{
 						left: layout.ring.left,
@@ -224,6 +241,7 @@ const Coach: React.FC<CoachProps> = ({ id, onStep, onStuck, onClose }) => {
 				className={`ob-coach${layout ? '' : ' is-free'}${isLast ? ' end' : ''}`}
 				role="status"
 				aria-label={t(name)}
+				data-plan={step.plan}
 				data-side={layout?.side ?? step.side}
 				style={
 					layout
@@ -256,8 +274,27 @@ const Coach: React.FC<CoachProps> = ({ id, onStep, onStuck, onClose }) => {
 						<Icon name="x" size={16} />
 					</button>
 				</div>
-				<b>{t(step.title)}</b>
+				<b>
+					<span>{t(step.title)}</span>
+					{step.plan && step.tutorial ? <PlanBadge plan={step.plan} /> : null}
+				</b>
 				<p>{t(step.text)}</p>
+				{step.more ? <p className="ob-coach-more">{t(step.more)}</p> : null}
+				{step.plan ? (
+					<div className="ob-coach-offer">
+						<PlanButton plan={step.plan} isSmall />
+						{step.tutorial ? (
+							<button
+								type="button"
+								className="dk-button dk-button--tertiary dk-button--sm"
+								onClick={() => step.tutorial && onOpenTutorial(step.tutorial)}
+							>
+								<Icon name="player-play" size={15} />
+								<span>{t('ce-tut-try')}</span>
+							</button>
+						) : null}
+					</div>
+				) : null}
 				{step.wait ? (
 					<>
 						<p className="ob-wait">
@@ -285,7 +322,10 @@ const Coach: React.FC<CoachProps> = ({ id, onStep, onStuck, onClose }) => {
 							{t('shell-back')}
 						</button>
 						<span>
-							{t('onboarding-n-of-total', { n: index + 1, total: steps.length })}
+							{t('onboarding-n-of-total', {
+								n: index + 1,
+								total: steps.length,
+							})}
 						</span>
 						<button
 							type="button"

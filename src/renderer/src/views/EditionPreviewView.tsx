@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { SettingsContext } from '@renderer/contexts/SettingsContext';
 import { PlanButton } from '@renderer/components/Plans/PlanButton';
 import Icon, { type IconName } from '@renderer/ui/Icon';
+import { FIRST_OF_PLAN } from '@renderer/tutorials/content';
 import { getEverythingIn } from '@renderer/ui/plans';
 
 import proDarkArt from '../assets/brand/edition-pro-dark.svg';
@@ -14,11 +15,13 @@ import teamsLightArt from '../assets/brand/edition-teams-light.svg';
 interface EditionPreviewViewProps {
 	feature: 'presentation' | 'virtual-displays';
 	onOpenPlans: () => void;
+	onOpenTutorial: (id: string) => void;
 }
 
 const EditionPreviewView: React.FC<EditionPreviewViewProps> = ({
 	feature,
 	onOpenPlans,
+	onOpenTutorial,
 }) => {
 	const { t } = useTranslation();
 	const { resolvedTheme } = useContext(SettingsContext);
@@ -105,6 +108,14 @@ const EditionPreviewView: React.FC<EditionPreviewViewProps> = ({
 					</p>
 					<div className="edition-banner__actions">
 						<PlanButton plan={plan} />
+						<button
+							type="button"
+							className="dk-button dk-button--secondary"
+							onClick={() => onOpenTutorial(FIRST_OF_PLAN[plan])}
+						>
+							<Icon name="player-play" size={17} />
+							<span>{t('ce-tut-try')}</span>
+						</button>
 						<button
 							type="button"
 							className="dk-button dk-button--tertiary"

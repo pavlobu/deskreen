@@ -594,5 +594,21 @@
 	"ce-row-old-devices": "Oude telefoons, tablets en tv’s",
 	"ce-keep-source": "Volgende keer dezelfde bron delen",
 	"open-source-title": "Opensourcelicenties",
-	"open-source-line": "Deskreen CE is gemaakt met deze opensourceprojecten. Dank aan iedereen die eraan werkt."
+	"open-source-line": "Deskreen CE is gemaakt met deze opensourceprojecten. Dank aan iedereen die eraan werkt.",
+	"ce-tut-pro-lead": "Probeer ze hier gratis. Met Pro werken ze op je eigen apparaten.",
+	"ce-tut-teams-lead": "Probeer ze hier gratis. Met Teams kan een hele zaal meekijken.",
+	"ce-tut-strip": "Onderdeel van {{plan}}. Hier kun je het gratis proberen.",
+	"ce-tut-offer-title": "Doe dit in het echt met {{plan}}",
+	"ce-tut-conf-title": "Meer dan 25 mensen?",
+	"ce-tut-conf-text": "Alles van Teams, zonder limiet op apparaten die meekijken. Voor grote zalen en evenementen.",
+	"ce-tut-try": "Probeer het in een handleiding",
+	"ce-tour-connected-plans": "Community toont je scherm op 1 apparaat. Pro verbindt er tot 5, Teams tot 25.",
+	"ce-tour-get-pro-text": "Alles van Community, en tot 5 apparaten tegelijk, virtuele schermen, bediening op afstand en geen wachtwoord op vertrouwde apparaten.",
+	"ce-tour-get-teams-text": "Alles van Pro, en tot 25 apparaten tegelijk, met presentatiemodus voor zalen, lessen en vergaderingen.",
+	"device-connection-id": "Verbindings-ID van het apparaat",
+	"no-wifi-and-lan-connection": "Geen wifi- of LAN-verbinding.",
+	"deskreen-ce-works-only-with-wifi-and-lan-networks": "Deskreen CE werkt alleen op wifi- en LAN-netwerken.",
+	"waiting-for-connection": "Wachten op verbinding.",
+	"go-back": "Terug",
+	"this-screen-source-will-be-seen-by-the-client": "Het verbonden apparaat ziet deze schermbron"
 }

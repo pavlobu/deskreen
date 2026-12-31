@@ -594,5 +594,21 @@
 	"ce-row-old-devices": "Vecchi telefoni, tablet e TV",
 	"ce-keep-source": "Condividi la stessa sorgente la prossima volta",
 	"open-source-title": "Licenze open source",
-	"open-source-line": "Deskreen CE è realizzato con questi progetti open source. Grazie a tutte le persone che ci lavorano."
+	"open-source-line": "Deskreen CE è realizzato con questi progetti open source. Grazie a tutte le persone che ci lavorano.",
+	"ce-tut-pro-lead": "Provali qui gratis. Con Pro funzionano sui tuoi dispositivi.",
+	"ce-tut-teams-lead": "Provali qui gratis. Con Teams può seguirti un’intera sala.",
+	"ce-tut-strip": "Incluso in {{plan}}. Qui puoi provarlo gratis.",
+	"ce-tut-offer-title": "Fallo davvero con {{plan}}",
+	"ce-tut-conf-title": "Più di 25 persone?",
+	"ce-tut-conf-text": "Tutto ciò che è in Teams, senza limiti ai dispositivi per guardare. Per grandi sale ed eventi.",
+	"ce-tut-try": "Provalo in un tutorial",
+	"ce-tour-connected-plans": "Community mostra il tuo schermo su 1 dispositivo. Pro ne collega fino a 5, Teams fino a 25.",
+	"ce-tour-get-pro-text": "Tutto ciò che è in Community, e fino a 5 dispositivi alla volta, schermi virtuali, controllo remoto e nessuna password sui dispositivi attendibili.",
+	"ce-tour-get-teams-text": "Tutto ciò che è in Pro, e fino a 25 dispositivi alla volta, con la modalità presentazione per sale, lezioni e riunioni.",
+	"device-connection-id": "ID di connessione del dispositivo",
+	"no-wifi-and-lan-connection": "Nessuna connessione Wi-Fi o LAN.",
+	"deskreen-ce-works-only-with-wifi-and-lan-networks": "Deskreen CE funziona solo su reti Wi-Fi e LAN.",
+	"waiting-for-connection": "In attesa della connessione.",
+	"go-back": "Indietro",
+	"this-screen-source-will-be-seen-by-the-client": "Il dispositivo collegato vedrà questa sorgente dello schermo"
 }

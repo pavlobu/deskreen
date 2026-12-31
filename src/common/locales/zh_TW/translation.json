@@ -594,5 +594,21 @@
 	"ce-row-old-devices": "舊手機、舊平板和舊電視",
 	"ce-keep-source": "下次分享相同來源",
 	"open-source-title": "開放原始碼授權",
-	"open-source-line": "Deskreen CE 使用了以下開放原始碼專案。感謝所有為這些專案付出心力的人。"
+	"open-source-line": "Deskreen CE 使用了以下開放原始碼專案。感謝所有為這些專案付出心力的人。",
+	"ce-tut-pro-lead": "在這裡免費體驗。使用 Pro，就能在你自己的裝置上真正使用。",
+	"ce-tut-teams-lead": "在這裡免費體驗。使用 Teams，全場都能一起觀看。",
+	"ce-tut-strip": "屬於 {{plan}} 的功能。可以在這裡免費體驗。",
+	"ce-tut-offer-title": "用 {{plan}} 真正做到",
+	"ce-tut-conf-title": "超過 25 人？",
+	"ce-tut-conf-text": "Teams 的所有功能，而且觀看裝置數量不限。適合大型會場和活動。",
+	"ce-tut-try": "在教學中體驗",
+	"ce-tour-connected-plans": "Community 可在 1 台裝置上顯示螢幕。Pro 最多連接 5 台，Teams 最多 25 台。",
+	"ce-tour-get-pro-text": "Community 的所有功能，外加最多同時 5 台裝置、虛擬顯示器和遠端控制，受信任的裝置無需密碼。",
+	"ce-tour-get-teams-text": "Pro 的所有功能，外加最多同時 25 台裝置，以及適合會場、課堂和會議的簡報模式。",
+	"device-connection-id": "裝置連線 ID",
+	"no-wifi-and-lan-connection": "沒有 Wi-Fi 或區域網路連線。",
+	"deskreen-ce-works-only-with-wifi-and-lan-networks": "Deskreen CE 僅在 Wi-Fi 和區域網路中運作。",
+	"waiting-for-connection": "正在等待連線。",
+	"go-back": "返回",
+	"this-screen-source-will-be-seen-by-the-client": "已連線的裝置會看到此螢幕來源"
 }

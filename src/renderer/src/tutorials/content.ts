@@ -1,6 +1,8 @@
 import type { IconName } from '@renderer/ui/Icon';
+import type { Plan } from '@renderer/ui/plans';
 
-// The tutorials of the Community edition, as in the new Deskreen. A text is written in English and is the key of its translation.
+// The tutorials of the new Deskreen. The ones of Pro and Teams can be played here too, they show what the plan adds.
+// A text is written in English and is the key of its translation.
 
 export type ViewSpec = [string, Record<string, unknown>];
 
@@ -46,17 +48,20 @@ export interface TutorialStep {
 	beats?: [number, BeatPatch][];
 }
 
-export type GroupId = 'start' | 'more';
+export type GroupId = 'start' | 'devices' | 'present' | 'more';
 export type RealPage = 'device' | 'cursor' | 'video';
 
 export interface TutorialDef {
 	id: string;
+	/** the smallest plan that can do it for real */
+	plan: Plan;
 	group: GroupId;
 	icon: IconName;
 	min: number;
 	name: string;
 	line: string;
 	needs?: string;
+	/** the page to do it for real, only in the Community edition */
 	real?: { t: string; page: RealPage };
 	steps: TutorialStep[];
 	end: { t: string; x: string; go?: string };
@@ -70,12 +75,25 @@ const side = (v: ViewSpec, o?: Partial<StageThing>): StageThing => phone(v, { x:
 const at = (els: Record<string, StageThing>, o?: Omit<StageScene, 'els'>): StageScene => ({ els, ...o });
 const ON: [string, string][] = [['pc', 'dev']];
 const WAIT: [string, string, string][] = [['pc', 'dev', 'wait']];
+const NAMES = ['Ava', 'Jonas', 'Mila', 'Omar', 'Lena', 'Kai'];
+const DEV = ['phone', 'tab', 'phone', 'lap', 'phone', 'tab'];
+
+function room(joined: number, view: string, o: { pc: ViewSpec; names?: number; more?: Omit<StageScene, 'els'> }): StageScene {
+	const els: Record<string, StageThing> = { pc: lap(o.pc, { x: 224, y: 22, s: 0.7, name: '' }) };
+	NAMES.forEach((n, i) => {
+		const on = joined > i;
+		const v: ViewSpec = view === 'ended' ? ['s-ended', {}] : view === 'name' && on ? ['s-name', { name: n }] : on ? ['pic', { pic: 'slide' }] : ['off', {}];
+		els[`p${i}`] = { d: 'seat', who: i, dev: DEV[i], x: 12 + i * 130, y: i % 2 ? 392 : 366, v, tag: o.names && on ? n : '', cls: on ? 'in' : '' };
+	});
+	const beams: [string, string, string][] = view === 'ended' ? [] : NAMES.slice(0, joined).map((_, i) => ['pc', `p${i}`, 'thin']);
+	return at(els, { bg: 'room', beams, ...o.more });
+}
 
 const prompt = (line: number): StageScene => at({ pc: lap(['live', { pic: 'script', still: 1, line }], { x: 24, y: 210, s: 0.62 }), rig: { d: 'rig', x: 360, y: 6, s: 0.96, z: 2, v: ['pic', { pic: 'script', flip: 0, still: 1, line }], v2: { flip: 1 } }, dev: tab(['flipset', { on: 1, line }], { x: 520, y: 350, s: 0.88 }) }, { beams: ON });
 
 export const TUTORIALS: readonly TutorialDef[] = [
 	{
-		id: 'hello', group: 'start', icon: 'player-play', min: 1,
+		id: 'hello', plan: 'community', group: 'start', icon: 'player-play', min: 1,
 		name: 'Deskreen in 30 seconds', line: 'What it does, and what that feels like.',
 		steps: [
 			{
@@ -100,7 +118,7 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		end: { t: 'That is the whole idea', x: 'One computer, any screen around you. Ready to try it for real?', go: 'first-share' },
 	},
 	{
-		id: 'first-share', group: 'start', icon: 'qrcode', min: 2,
+		id: 'first-share', plan: 'community', group: 'start', icon: 'qrcode', min: 2,
 		name: 'Share your screen', line: 'From this computer to a phone, with one scan.',
 		needs: 'A phone or tablet on the same Wi-Fi',
 		real: { t: 'Connect a device', page: 'device' },
@@ -134,7 +152,7 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		end: { t: 'You can share your screen', x: 'Scan, allow, choose, start. It is always the same four moves.' },
 	},
 	{
-		id: 'one-window', group: 'start', icon: 'app-window', min: 1,
+		id: 'one-window', plan: 'community', group: 'start', icon: 'app-window', min: 1,
 		name: 'Share just one window', line: 'Show one app. Keep the rest to yourself.',
 		real: { t: 'Connect a device', page: 'device' },
 		steps: [
@@ -162,7 +180,7 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		end: { t: 'Your desktop is yours again', x: 'Share one window whenever other people are looking.' },
 	},
 	{
-		id: 'tv', group: 'start', icon: 'device-desktop', min: 2,
+		id: 'tv', plan: 'community', group: 'start', icon: 'device-desktop', min: 2,
 		name: 'Put it on a TV', line: 'No cable and no camera needed.',
 		needs: 'A TV, console or streaming stick with a web browser',
 		real: { t: 'Connect a device', page: 'device' },
@@ -193,7 +211,317 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		end: { t: 'The big screen is yours', x: 'Any screen with a browser can do this. Even an old tablet on a shelf.' },
 	},
 	{
-		id: 'cursor', group: 'more', icon: 'pointer', min: 1,
+		id: 'trusted', plan: 'pro', group: 'devices', icon: 'shield-check', min: 2,
+		name: 'Set up a device once', line: 'Trusted devices come back by themselves.',
+		needs: 'The device you use every day',
+		steps: [
+			{
+				t: 'A device you use every day', x: 'The tablet on your desk. The TV in the kitchen. Introduce it once and it never has to ask again.', h: 'Click Trusted Devices',
+				at: at({ pc: lap(['home', { hot: 'Trusted Devices', n: 0 }], SM), dev: tab(['off', {}]) }, { tap: 'pc:way-trusted' }),
+			},
+			{
+				t: 'Scan it in', x: 'The first time is the same as with any device.', h: 'Tap the tablet to scan',
+				at: at({ pc: lap(['qr', {}], SM), dev: tab(['camera', {}]) }, { tap: 'dev' }),
+			},
+			{
+				t: 'Allow it, and trust it', x: 'Allow future connections is the whole secret. While it is on, the device is trusted from now on.', h: 'Click Allow', tip: 'A guest? Turn the switch off first. They can still watch today.',
+				at: at({ pc: lap(['ask', { trust: 'on', name: 'iPad', ip: '192.168.1.31', ic: 'tablet' }], SM), dev: tab(['wait', { ip: '192.168.1.31' }]) }, { tap: 'pc:allow', beams: WAIT }),
+			},
+			{
+				t: 'Give it something to show', x: 'Leave Share the same source next time ticked. Then this picture starts as soon as the device opens. You touch nothing.', h: 'Click Confirm and start sharing',
+				at: at({ pc: lap(['confirm', { name: 'Desk iPad', dflt: 'on' }], SM), dev: tab(['choosing', {}]) }, { tap: 'pc:confirm', beams: WAIT }),
+			},
+			{
+				t: 'Save its personal link', x: 'The device gets a link that is only for itself. Bookmark it there.', h: 'Tap Add Bookmark on the tablet', tip: 'Keep the link to yourself. It opens on this one device only.',
+				at: at({ pc: lap(['live', {}], SM), dev: tab(['save', {}]) }, { tap: 'dev:save', beams: ON }),
+				hold: 2600,
+				after: at({ pc: lap(['live', {}], SM), dev: tab(['save', { done: 1 }]) }, { beams: ON }),
+			},
+			{
+				t: 'Tomorrow morning', x: 'No code, no question. One tap on the bookmark.', h: 'Tap the Deskreen bookmark',
+				at: at({ pc: lap(['live', {}], SM), dev: tab(['apps', {}]) }, { tap: 'dev:app' }),
+				after: at({ pc: lap(['live', {}], SM), dev: tab(['pic', {}]) }, { beams: ON }),
+			},
+		],
+		end: { t: 'It knows the way home', x: 'Rename it, change its picture or remove it any time on the Trusted Devices page.' },
+	},
+	{
+		id: 'connected', plan: 'pro', group: 'devices', icon: 'devices', min: 2,
+		name: 'Connected devices', line: 'See who is here, change a picture, let one go.',
+		steps: [
+			{
+				t: 'Everyone on one page', x: 'The number at the top tells you how many devices are connected right now.', h: 'Click the devices button',
+				at: at({ pc: lap(['home', { n: 3 }], { x: 34, y: 60, s: 0.86 }), a: phone(['pic', {}], { x: 600, y: 58, s: 0.76, name: 'My phone' }), b: tab(['choosing', {}], { x: 442, y: 372, s: 0.8, name: 'Desk iPad' }), c: phone(['pic', { pic: 'slide' }], { x: 238, y: 372, s: 0.7, name: 'Old phone' }) }, { tap: 'pc:count', beams: [['pc', 'a'], ['pc', 'b', 'wait'], ['pc', 'c']] }),
+			},
+			{
+				t: 'Read a row', x: 'Green means the device shows your picture. Amber means it is connected and waits for one.', h: 'Click Change source next to Desk iPad',
+				at: at({ pc: lap(['list', { rows: [{ key: 'a', name: 'My phone', sub: 'iPhone · 192.168.1.44' }, { key: 'b', name: 'Desk iPad', sub: 'iPad · 192.168.1.31', ic: 'tablet', wait: 1, src: 1 }, { key: 'c', name: 'Old phone', sub: 'Android · 192.168.1.52' }] }], { x: 34, y: 60, s: 0.86 }), a: phone(['pic', {}], { x: 600, y: 58, s: 0.76, name: 'My phone' }), b: tab(['choosing', {}], { x: 442, y: 372, s: 0.8, name: 'Desk iPad' }), c: phone(['pic', { pic: 'slide' }], { x: 238, y: 372, s: 0.7, name: 'Old phone' }) }, { tap: 'pc:b-src', beams: [['pc', 'a'], ['pc', 'b', 'wait'], ['pc', 'c']] }),
+			},
+			{
+				t: 'Every device can show something else', x: 'Your slides here, your notes there. You decide for each one, while the others go on.', h: 'Click Disconnect next to Old phone',
+				at: at({ pc: lap(['list', { rows: [{ key: 'a', name: 'My phone', sub: 'iPhone · 192.168.1.44' }, { key: 'b', name: 'Desk iPad', sub: 'iPad · 192.168.1.31', ic: 'tablet' }, { key: 'c', name: 'Old phone', sub: 'Android · 192.168.1.52', off: 1 }] }], { x: 34, y: 60, s: 0.86 }), a: phone(['pic', {}], { x: 600, y: 58, s: 0.76, name: 'My phone' }), b: tab(['pic', { pic: 'notes' }], { x: 442, y: 372, s: 0.8, name: 'Desk iPad' }), c: phone(['pic', { pic: 'slide' }], { x: 238, y: 372, s: 0.7, name: 'Old phone' }) }, { tap: 'pc:c-off', beams: [['pc', 'a'], ['pc', 'b'], ['pc', 'c']] }),
+			},
+			{
+				t: 'Gone, and the others never noticed', x: 'Pro connects up to 5 devices at once. The bar on the page shows how many places are left.', h: 'Move your mouse over the computer', free: 1, tip: 'A trusted device can come back with its bookmark. Remove it from Trusted Devices to stop that.',
+				at: at({ pc: lap(['live', {}], { x: 34, y: 60, s: 0.86 }), a: phone(['pic', {}], { x: 600, y: 58, s: 0.76, name: 'My phone' }), b: tab(['pic', { pic: 'notes' }], { x: 442, y: 372, s: 0.8, name: 'Desk iPad' }), c: phone(['lock', {}], { x: 238, y: 372, s: 0.7, name: 'Old phone', cls: 'dim' }) }, { beams: [['pc', 'a'], ['pc', 'b']] }),
+			},
+		],
+		end: { t: 'You always know who is watching', x: 'One look at the number is enough. One click lets anyone go.' },
+	},
+	{
+		id: 'second-monitor', plan: 'pro', group: 'devices', icon: 'device-desktop-plus', min: 2,
+		name: 'Get a second screen', line: 'Turn a tablet into more room for your windows.',
+		needs: 'A tablet, a laptop or a TV',
+		steps: [
+			{
+				t: 'More room, no new monitor', x: 'A virtual display is one more screen for your computer. It lives on whatever device you have.', h: 'Turn on the switch',
+				at: at({ pc: lap(['vd', {}], SM), dev: tab(['off', {}]) }, { tap: 'pc:vd' }),
+			},
+			{
+				t: 'Send it to the tablet', x: 'The new screen exists now, but nobody can see it yet. Give it a home.', h: 'Click Share to a device', tip: 'A trusted device is best. It gets its screen back every morning.',
+				at: at({ pc: lap(['vd', { on: 1, n: 1 }], SM), dev: tab(['choosing', {}]) }, { tap: 'pc:share', beams: WAIT }),
+			},
+			{
+				t: 'Drag a window across', x: 'Just like with a real monitor. Push it over the edge and it lands on the tablet.', h: 'Drag the Layers window to the tablet',
+				at: at({ pc: lap(['live', {}], SM), dev: tab(['pic', { pic: 'empty', tag: 'Virtual display 1', still: 1 }]), w: { d: 'win', x: 262, y: 218, s: 0.9, z: 6, v: ['pic', { pic: 'win-layers', still: 1 }] } }, { tap: 'w', beams: ON }),
+				after: at({ pc: lap(['live', {}], SM), dev: tab(['pic', { pic: 'empty', tag: 'Virtual display 1', still: 1 }]), w: { d: 'win', x: 548, y: 304, s: 0.98, z: 6, v: ['pic', { pic: 'win-layers', still: 1 }] } }, { beams: ON }),
+			},
+			{
+				t: 'One more?', x: 'Every virtual display can go to its own device. A studio out of things you already own.', h: 'Click Add a display',
+				at: at({ pc: lap(['vd', { on: 1, n: 1, to: ['Desk iPad'], more: 1 }], { x: 34, y: 54, s: 0.82 }), dev: tab(['pic', { pic: 'second', win: 'layers', tag: 'Virtual display 1', still: 1 }], { x: 500, y: 60, s: 0.92, name: 'Desk iPad' }), two: { d: 'tv', x: 452, y: 338, s: 0.78, z: 3, v: ['off', {}], name: 'TV' } }, { tap: 'pc:more', beams: ON }),
+			},
+			{
+				t: 'Now it feels like a studio', x: 'Work in the middle. Layers on one side, colors on the other.', h: 'Move your mouse over the computer', free: 1,
+				at: at({ pc: lap(['live', {}], { x: 34, y: 54, s: 0.82 }), dev: tab(['pic', { pic: 'second', win: 'layers', tag: 'Virtual display 1', still: 1 }], { x: 500, y: 60, s: 0.92, name: 'Desk iPad' }), two: { d: 'tv', x: 452, y: 338, s: 0.78, z: 3, v: ['pic', { pic: 'second', win: 'palette', tag: 'Virtual display 2', still: 1 }], name: 'TV' } }, { beams: [['pc', 'dev'], ['pc', 'two']] }),
+			},
+		],
+		end: { t: 'You just bought zero monitors', x: 'Turn the switch off and the extra screens fold away. Your windows come back.' },
+	},
+	{
+		id: 'control', plan: 'pro', group: 'devices', icon: 'pointer', min: 2,
+		name: 'Control it from the sofa', line: 'Your computer, under your finger.',
+		needs: 'A trusted phone or tablet',
+		steps: [
+			{
+				t: 'Ask from the tablet', x: 'Share your entire screen with a trusted device. Then press Control in the bar of its picture.', h: 'Tap Control on the tablet',
+				at: at({ pc: lap(['live', {}], SM), dev: tab(['ctl', {}]) }, { tap: 'dev:ctl', beams: ON }),
+			},
+			{
+				t: 'Say yes on the computer', x: 'Control is never a side effect. You allow it on its own, and only for this device.', h: 'Click Allow control', tip: 'It gets your mouse and your keyboard. Say yes only to your own device or to a person you trust.',
+				at: at({ pc: lap(['input', {}], SM), dev: tab(['pic', {}]) }, { tap: 'pc:allow', beams: ON }),
+			},
+			{
+				t: 'Tap, drag, scroll', x: 'A tap is a click. Press and hold for a right-click. Three fingers scroll. The keyboard has its own button.', h: 'Move and click on the tablet', free: 1,
+				at: at({ pc: lap(['live', { pill: 'rc' }], SM), dev: tab(['pic', {}]) }, { rc: 1, beams: [['dev', 'pc']] }),
+			},
+			{
+				t: 'Take it back at any time', x: 'An amber button stays on your screen as long as somebody else holds the mouse.', h: 'Click Take back control',
+				at: at({ pc: lap(['live', { pill: 'rc' }], SM), dev: tab(['pic', {}]) }, { rc: 1, tap: 'pc:back', beams: [['dev', 'pc']] }),
+				after: at({ pc: lap(['live', {}], SM), dev: tab(['pic', {}]) }, { beams: ON }),
+			},
+		],
+		end: { t: 'Stay where you are', x: 'Skip a song, close a window, answer a mail. The computer can stay on the desk.' },
+	},
+	{
+		id: 'home-iphone', plan: 'pro', group: 'devices', icon: 'device-mobile', min: 1,
+		name: 'Put it on your iPhone', line: 'One tap on the Home Screen, and no address bar.',
+		needs: 'An iPhone or iPad that is a trusted device',
+		steps: [
+			{
+				t: 'Open Deskreen in Safari', x: 'Connect it once and allow it as a trusted device. The page then holds its personal link, and that is what you save.', h: 'Tap Share on the iPhone', tip: 'On newer iPhones, Share is behind the button with three dots.',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['safari', {}], { x: 566, y: 62, s: 1.36, name: 'iPhone' }) }, { tap: 'dev:share', beams: ON }),
+			},
+			{
+				t: 'Add it to the Home Screen', x: 'Scroll down in the list until you see it.', h: 'Tap Add to Home Screen',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['sheet', {}], { x: 566, y: 62, s: 1.36, name: 'iPhone' }) }, { tap: 'dev:home', beams: ON }),
+			},
+			{
+				t: 'Keep Open as Web App on', x: 'With it, Deskreen opens like an app of its own. No address bar, no tabs, just your screen.', h: 'Tap Add',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['addhome', {}], { x: 566, y: 62, s: 1.36, name: 'iPhone' }) }, { tap: 'dev:add', beams: ON }),
+			},
+			{
+				t: 'Now it is one tap away', x: 'The icon stays between your other apps. No code, no question.', h: 'Tap the Deskreen icon',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['apps', {}], { x: 566, y: 62, s: 1.36, name: 'iPhone' }) }, { tap: 'dev:app' }),
+				after: at({ pc: lap(['live', {}], SM), dev: side(['pic', {}], { name: 'iPhone' }) }, { beams: ON }),
+			},
+			{
+				t: 'The whole screen is yours', x: 'Watch in full, or press Control and use it as mouse and keyboard.', h: 'Move and click on the phone', free: 1, tip: 'It has to be on the same network as this computer, or in your VPN.',
+				at: at({ pc: lap(['live', { pill: 'rc' }], SM), dev: side(['pic', {}], { name: 'iPhone' }) }, { rc: 1, beams: [['dev', 'pc']] }),
+			},
+			{
+				t: 'Open another connection', x: 'The menu of the app has New connection. Paste a link, type the six-digit code, or take a photo of the QR code.', h: 'Tap New connection',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['appmenu', {}], { x: 566, y: 62, s: 1.36, name: 'iPhone' }) }, { tap: 'dev:conn', beams: ON }),
+				after: at({ pc: lap(['live', {}], SM), dev: phone(['newconn', { scan: 1 }], { x: 566, y: 62, s: 1.36, name: 'iPhone' }) }, { beams: ON }),
+			},
+			{
+				t: 'It updates itself', x: 'Update Deskreen on this computer, and the app takes its new version from here. No store and no internet.', h: 'Nothing to do', free: 1, tip: 'A page that cannot open means that Deskreen is closed or this computer is asleep. Wake it up and open the app again.',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['updated', {}], { x: 566, y: 62, s: 1.36, name: 'iPhone' }) }, { beams: ON }),
+			},
+		],
+		end: { t: 'Your computer has an icon now', x: 'It works the same way on an iPad.' },
+	},
+	{
+		id: 'home-android', plan: 'pro', group: 'devices', icon: 'device-mobile', min: 1,
+		name: 'Put it on your Android phone', line: 'An icon that opens your computer.',
+		needs: 'An Android phone or tablet that is a trusted device',
+		steps: [
+			{
+				t: 'Open the menu of Chrome', x: 'Connect it once and allow it as a trusted device. The page then holds its personal link, and that is what you save.', h: 'Tap the three dots on the phone', tip: 'Samsung Internet, Edge and Firefox have the same choice in their menu.',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['chrome', {}], { x: 566, y: 62, s: 1.36, name: 'Android phone' }) }, { tap: 'dev:menu', beams: ON }),
+			},
+			{
+				t: 'Choose Add to Home screen', x: 'Scroll down in the list until you see it.', h: 'Tap Add to Home screen',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['chrome', { menu: 1 }], { x: 566, y: 62, s: 1.36, name: 'Android phone' }) }, { tap: 'dev:home', beams: ON }),
+			},
+			{
+				t: 'Install it', x: 'Choose Install when your phone offers it. Then Deskreen opens without the address bar. If there is only a shortcut, take that.', h: 'Tap Install',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['install', {}], { x: 566, y: 62, s: 1.36, name: 'Android phone' }) }, { tap: 'dev:install', beams: ON }),
+			},
+			{
+				t: 'Now it is one tap away', x: 'The icon stays between your other apps. No code, no question.', h: 'Tap the Deskreen icon',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['apps', {}], { x: 566, y: 62, s: 1.36, name: 'Android phone' }) }, { tap: 'dev:app' }),
+				after: at({ pc: lap(['live', {}], SM), dev: side(['pic', {}], { name: 'Android phone' }) }, { beams: ON }),
+			},
+			{
+				t: 'Watch it or steer it', x: 'Press Control and it is your mouse and keyboard. Still an address bar at the top? Full screen in the bar of the picture hides it.', h: 'Move and click on the phone', free: 1,
+				at: at({ pc: lap(['live', { pill: 'rc' }], SM), dev: side(['pic', {}], { name: 'Android phone' }) }, { rc: 1, beams: [['dev', 'pc']] }),
+			},
+			{
+				t: 'Open another connection', x: 'The menu of the app has New connection. Paste a link, type the six-digit code, or take a photo of the QR code.', h: 'Tap New connection',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['appmenu', {}], { x: 566, y: 62, s: 1.36, name: 'Android phone' }) }, { tap: 'dev:conn', beams: ON }),
+				after: at({ pc: lap(['live', {}], SM), dev: phone(['newconn', { scan: 1 }], { x: 566, y: 62, s: 1.36, name: 'Android phone' }) }, { beams: ON }),
+			},
+			{
+				t: 'It updates itself', x: 'Update Deskreen on this computer, and the app takes its new version from here. No store and no internet.', h: 'Nothing to do', free: 1, tip: 'A page that cannot open means that Deskreen is closed or this computer is asleep. Wake it up and open the app again.',
+				at: at({ pc: lap(['live', {}], SM), dev: phone(['updated', {}], { x: 566, y: 62, s: 1.36, name: 'Android phone' }) }, { beams: ON }),
+			},
+		],
+		end: { t: 'Always in your pocket', x: 'The icon works as long as the phone stays a trusted device.' },
+	},
+	{
+		id: 'home-computer', plan: 'pro', group: 'devices', icon: 'device-desktop', min: 2,
+		name: 'Put it on another computer', line: 'An app in the Dock or the taskbar, without a store.',
+		needs: 'A second computer that is a trusted device',
+		steps: [
+			{
+				t: 'Open Deskreen in the browser', x: 'Connect the other computer once and allow it as a trusted device. The page then holds its personal link, and that is what you save.', h: 'Click the menu of the browser', tip: 'Save it from the address deskreen.local. The app then still works when this computer gets a new IP address.',
+				at: at({ pc: lap(['live', {}], { x: 24, y: 44, s: 0.7 }), dev: lap(['chrome', { pc: 1 }], { x: 300, y: 196, s: 0.92, z: 4, name: 'Other computer' }) }, { tap: 'dev:menu', beams: ON }),
+			},
+			{
+				t: 'Turn the page into an app', x: 'Safari on a Mac calls it Add to Dock. Chrome and Edge call it Install page as app.', h: 'Click Add to Dock',
+				at: at({ pc: lap(['live', {}], { x: 24, y: 44, s: 0.7 }), dev: lap(['chrome', { menu: 1, pc: 1 }], { x: 300, y: 196, s: 0.92, z: 4, name: 'Other computer' }) }, { tap: 'dev:home', beams: ON }),
+			},
+			{
+				t: 'It has a window of its own', x: 'No tabs and no address bar. You open it from the Dock or the taskbar like any other app.', h: 'Click the Deskreen icon',
+				at: at({ pc: lap(['live', {}], { x: 24, y: 44, s: 0.7 }), dev: lap(['apps', {}], { x: 300, y: 196, s: 0.92, z: 4, name: 'Other computer' }) }, { tap: 'dev:app' }),
+				after: at({ pc: lap(['live', {}], { x: 24, y: 44, s: 0.7 }), dev: lap(['pic', {}], { x: 300, y: 196, s: 0.92, z: 4, name: 'Other computer' }) }, { beams: ON }),
+			},
+			{
+				t: 'Open another connection', x: 'The menu of the app has New connection. Paste a link, or type an address or the six-digit code.', h: 'Click New connection',
+				at: at({ pc: lap(['live', {}], { x: 24, y: 44, s: 0.7 }), dev: lap(['appmenu', {}], { x: 300, y: 196, s: 0.92, z: 4, name: 'Other computer' }) }, { tap: 'dev:conn', beams: ON }),
+				after: at({ pc: lap(['live', {}], { x: 24, y: 44, s: 0.7 }), dev: lap(['newconn', {}], { x: 300, y: 196, s: 0.92, z: 4, name: 'Other computer' }) }, { beams: ON }),
+			},
+			{
+				t: 'It updates itself', x: 'Update Deskreen on this computer, and the app takes its new version from here. No store and no internet.', h: 'Nothing to do', free: 1, tip: 'A page that cannot open means that Deskreen is closed or this computer is asleep. Wake it up and open the app again.',
+				at: at({ pc: lap(['live', {}], { x: 24, y: 44, s: 0.7 }), dev: lap(['updated', {}], { x: 300, y: 196, s: 0.92, z: 4, name: 'Other computer' }) }, { beams: ON }),
+			},
+		],
+		end: { t: 'One app, always current', x: 'Watch, control and change screens. Everything works as in the browser.' },
+	},
+	{
+		id: 'away', plan: 'pro', group: 'devices', icon: 'world', min: 2,
+		name: 'Reach it from anywhere', line: 'Your screen in a café, over your own VPN.',
+		needs: 'A VPN such as Tailscale on both devices',
+		steps: [
+			{
+				t: 'Two places, one private road', x: 'At home both devices share one Wi-Fi. Away from home, your own VPN joins them again. Tailscale is an easy one.', h: 'Press Next', free: 1,
+				at: at({ home: { d: 'place', x: 6, y: 90, s: 1, ic: 'home', text: 'Home' }, cafe: { d: 'place', x: 434, y: 90, s: 1, ic: 'coffee', text: 'Café' }, pc: lap(['live', {}], { x: 36, y: 226, s: 0.6 }), dev: tab(['away-none', {}], { x: 490, y: 232, s: 0.84 }) }, { beams: WAIT }),
+			},
+			{
+				t: 'Switch it on', x: 'You find it under Settings, Networking. Deskreen notices your VPN by itself.', h: 'Click the switch', tip: 'Wi-Fi at home keeps working at the same time.',
+				at: at({ pc: lap(['vpn', {}], SM), dev: tab(['away-none', {}]) }, { tap: 'pc:vpn' }),
+				hold: 2600,
+				after: at({ pc: lap(['vpn', { on: 1 }], SM), dev: tab(['away-none', {}]) }, { beams: WAIT }),
+			},
+			{
+				t: 'Save the second link', x: 'Your trusted device now has two links. One for home, one for everywhere else.', h: 'Tap Away from home on the tablet',
+				at: at({ pc: lap(['vpn', { on: 1 }], SM), dev: tab(['links', {}]) }, { tap: 'dev:away', beams: WAIT }),
+			},
+			{
+				t: 'Your desk, next to a cappuccino', x: 'Your VPN encrypts the road between them, and nothing is open to the internet.', h: 'Move your mouse over the computer', free: 1,
+				at: at({ home: { d: 'place', x: 6, y: 90, s: 1, ic: 'home', text: 'Home' }, cafe: { d: 'place', x: 434, y: 90, s: 1, ic: 'coffee', text: 'Café' }, pc: lap(['live', {}], { x: 36, y: 226, s: 0.6 }), dev: tab(['pic', {}], { x: 490, y: 232, s: 0.84 }) }, { beams: [['pc', 'dev', 'wide']] }),
+			},
+		],
+		end: { t: 'Distance is a detail', x: 'Leave the computer on and awake. The rest travels with you.' },
+	},
+	{
+		id: 'present', plan: 'teams', group: 'present', icon: 'presentation', min: 2,
+		name: 'Your first presentation', line: 'One code, and the whole room follows.',
+		needs: 'The slides you want to show',
+		steps: [
+			{
+				t: 'You know this moment', x: 'Twelve people, one small screen, somebody in the back squints. A presentation puts your picture into every hand in the room.', h: 'Click Presentation',
+				at: room(0, 'off', { pc: ['home', { hot: 'Presentation', n: 0 }], more: { tap: 'pc:way-presentation' } }),
+			},
+			{
+				t: 'Choose what the room sees', x: 'One window is the calm choice. Your notes and your messages stay with you.', h: 'Click Application window',
+				at: room(0, 'off', { pc: ['pick', {}], more: { tap: 'pc:window' } }),
+			},
+			{
+				t: 'One last look', x: 'See exactly what your audience will see. Up to 25 people can watch.', h: 'Click Start presenting', tip: 'Nobody can see anything until you press this button.',
+				at: room(0, 'off', { pc: ['start', {}], more: { tap: 'pc:start' } }),
+			},
+			{
+				t: 'Show the code', x: 'Full screen for the projector, or print it for the tables. One code is for everyone.', h: 'Click Full screen',
+				at: room(0, 'off', { pc: ['qr', { title: 'Presentation', badge: ['live', 'Live'], head: 'Scan to join', addr: 'deskreen.local/join', join: 1 }], more: { tap: 'pc:full' } }),
+				hold: 2600,
+				after: at({ big: { d: 'big', x: 100, y: 60, s: 0.84, z: 5, v: ['join', {}] } }, { bg: 'room' }),
+			},
+			{
+				t: 'Watch them arrive', x: 'They scan and they are in. No app, no account, and you never have to press Allow.', h: 'Click the computer to change the slide', free: 1,
+				at: room(1, 'pic', { pc: ['live', { pic: 'slide' }] }),
+				beats: [[700, 2], [500, 3], [600, 4], [450, 5], [650, 6]].map(([ms, n]) => [ms, room(n, 'pic', { pc: ['live', { pic: 'slide' }] })]),
+			},
+			{
+				t: 'End it with one button', x: 'Every device gets a friendly last page. Your own trusted devices stay connected.', h: 'Click Stop presenting',
+				at: room(6, 'pic', { pc: ['live', { pic: 'slide', pill: 'stop' }], more: { tap: 'pc:stop' } }),
+				hold: 2600,
+				after: room(6, 'ended', { pc: ['home', { n: 0 }] }),
+			},
+		],
+		end: { t: 'The room is yours', x: 'Do it once for yourself before the real thing. Your own phone makes a fine audience.' },
+	},
+	{
+		id: 'audience', plan: 'teams', group: 'present', icon: 'users', min: 2,
+		name: 'Know your audience', line: 'Names, viewers and notes only you can see.',
+		steps: [
+			{
+				t: 'Ask for their names', x: 'With names, a list of phones turns into a list of people.', h: 'Turn on the switch',
+				at: room(6, 'pic', { pc: ['names', {}], more: { tap: 'pc:names' } }),
+				hold: 2600,
+				after: room(6, 'name', { pc: ['names', { on: 1 }] }),
+			},
+			{
+				t: 'See who is here', x: 'The bar on the Presentation page shows how full the room is.', h: 'Click the viewers bar',
+				at: room(6, 'pic', { names: 1, pc: ['strip', {}], more: { tap: 'pc:strip' } }),
+			},
+			{
+				t: 'Guests and your own devices', x: 'Presentation marks a guest. Trusted marks a device of yours. Disconnect works for each of them.', h: 'Press Next', free: 1,
+				at: room(6, 'pic', { names: 1, pc: ['list', { tabs: [['g', 'Viewers', 6], ['t', 'Trusted', 1]], tab: 'g', rows: [{ key: 'a', name: 'Ava', sub: 'iPhone', kind: 'guest', off: 1 }, { key: 'b', name: 'Jonas', sub: 'Tablet', ic: 'tablet', kind: 'guest', off: 1 }, { key: 'c', name: 'Mila', sub: 'Android phone', kind: 'guest', off: 1 }] }] }),
+			},
+			{
+				t: 'Your notes, only for you', x: 'Trusted Devices can run at the same time. Slides for the room, notes on the tablet in your hand.', h: 'Click Trusted Devices',
+				at: at({ pc: lap(['both', {}], { x: 30, y: 70, s: 0.84 }), wall: { d: 'wall', x: 472, y: 40, s: 0.72, z: 2, v: ['pic', { pic: 'slide' }], name: 'The room' }, dev: tab(['off', {}], { x: 474, y: 330, s: 0.94, name: 'Your tablet' }) }, { bg: 'room', tap: 'pc:both', beams: [['pc', 'wall', 'wide']] }),
+			},
+			{
+				t: 'Calm looks good on you', x: 'You read your notes. The room sees only the slide.', h: 'Click the computer to change the slide', free: 1,
+				at: at({ pc: lap(['live', { pic: 'slide' }], { x: 30, y: 70, s: 0.84 }), wall: { d: 'wall', x: 472, y: 40, s: 0.72, z: 2, v: ['pic', { pic: 'slide' }], name: 'The room' }, dev: tab(['pic', { pic: 'notes', still: 1 }], { x: 474, y: 330, s: 0.94, name: 'Your tablet' }) }, { bg: 'room', beams: [['pc', 'wall', 'wide'], ['pc', 'dev']] }),
+			},
+		],
+		end: { t: 'You run the room', x: 'Names on the list, notes in your hand, one button to stop.' },
+	},
+	{
+		id: 'cursor', plan: 'community', group: 'more', icon: 'pointer', min: 1,
 		name: 'Highlight your cursor', line: 'People see what you point at.',
 		real: { t: 'Open Cursor Highlight', page: 'cursor' },
 		steps: [
@@ -213,7 +541,7 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		end: { t: 'All eyes on the right spot', x: 'Switch it on before a demo and off when you are done.' },
 	},
 	{
-		id: 'quality', group: 'more', icon: 'adjustments-horizontal', min: 1,
+		id: 'quality', plan: 'community', group: 'more', icon: 'adjustments-horizontal', min: 1,
 		name: 'Smooth or sharp', line: 'The right picture for text and for video.',
 		real: { t: 'Open Video settings', page: 'video' },
 		steps: [
@@ -236,7 +564,7 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		end: { t: 'One word instead of ten settings', x: 'The full list is under Video settings.' },
 	},
 	{
-		id: 'prompter', group: 'more', icon: 'flip-vertical', min: 2,
+		id: 'prompter', plan: 'community', group: 'more', icon: 'flip-vertical', min: 2,
 		name: 'Use it as a teleprompter', line: 'Read your text and look into the lens.',
 		needs: 'A teleprompter glass and a tablet',
 		real: { t: 'Connect a device', page: 'device' },
@@ -267,7 +595,7 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		end: { t: 'Good evening, and welcome', x: 'Lay the tablet down, share the text, flip it, go. It takes less than a minute.' },
 	},
 	{
-		id: 'offgrid', group: 'more', icon: 'wifi-off', min: 1,
+		id: 'offgrid', plan: 'community', group: 'more', icon: 'wifi-off', min: 1,
 		name: 'Share without internet', line: 'A cabin, a boat, a field. It still works.',
 		needs: 'A small router or a phone hotspot',
 		real: { t: 'Connect a device', page: 'device' },
@@ -293,16 +621,21 @@ export const TUTORIALS: readonly TutorialDef[] = [
 
 export const GROUPS: readonly { id: GroupId; key: string }[] = [
 	{ id: 'start', key: 'tutorials-group-start' },
+	{ id: 'devices', key: 'tutorials-group-devices' },
+	{ id: 'present', key: 'tutorials-group-present' },
 	{ id: 'more', key: 'tutorials-group-more' },
 ];
 
-/** The next tutorial after one is done, the useful ones first. */
+/** The next tutorial after one is done: how to share first, then what the bigger plans are best at. */
 export const ORDER: readonly string[] = [
 	...new Set([
 		'hello',
 		'first-share',
 		'tv',
 		'one-window',
+		'second-monitor',
+		'control',
+		'present',
 		...TUTORIALS.map(({ id }) => id),
 	]),
 ];
@@ -324,8 +657,17 @@ export function stepPreview(step: TutorialStep): StageScene {
 	return step.at;
 }
 
-export const lastView = (tutorial: TutorialDef): StageScene =>
-	stepPreview(tutorial.steps[tutorial.steps.length - 1]);
+/** the step with the best picture, where it is not the last one */
+const BEST_STEP: Record<string, number> = {
+	control: 2,
+	present: 4,
+	'home-iphone': 3,
+	'home-android': 3,
+	'home-computer': 2,
+};
+
+export const lastView = ({ id, steps }: TutorialDef): StageScene =>
+	stepPreview(steps[BEST_STEP[id] ?? steps.length - 1]);
 
 const closingScenes = new Map(
 	TUTORIALS.map((tutorial) => [
@@ -337,3 +679,9 @@ const closingScenes = new Map(
 /** The picture of a finished tutorial, always the same object, so nothing is drawn twice. */
 export const getClosingScene = (id: string): StageScene =>
 	closingScenes.get(id) ?? lastView(TUTORIALS[0]);
+
+/** the tutorial that shows a plan best */
+export const FIRST_OF_PLAN = {
+	pro: 'second-monitor',
+	teams: 'present',
+} as const;

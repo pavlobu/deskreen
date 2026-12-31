@@ -594,5 +594,21 @@
 	"ce-row-old-devices": "오래된 휴대폰, 태블릿, TV",
 	"ce-keep-source": "다음에도 같은 소스 공유",
 	"open-source-title": "오픈 소스 라이선스",
-	"open-source-line": "Deskreen CE는 다음 오픈 소스 프로젝트를 사용해 만들어졌습니다. 프로젝트에 참여하는 모든 분께 감사드립니다."
+	"open-source-line": "Deskreen CE는 다음 오픈 소스 프로젝트를 사용해 만들어졌습니다. 프로젝트에 참여하는 모든 분께 감사드립니다.",
+	"ce-tut-pro-lead": "여기서 무료로 해보세요. Pro를 사용하면 내 기기에서 실제로 작동합니다.",
+	"ce-tut-teams-lead": "여기서 무료로 해보세요. Teams를 사용하면 회의실 전체가 함께 볼 수 있습니다.",
+	"ce-tut-strip": "{{plan}}에 포함된 기능입니다. 여기서 무료로 해볼 수 있습니다.",
+	"ce-tut-offer-title": "{{plan}}로 실제로 사용해 보세요",
+	"ce-tut-conf-title": "25명이 넘나요?",
+	"ce-tut-conf-text": "Teams의 모든 기능에 시청 기기 수 무제한. 큰 행사장과 이벤트에 적합합니다.",
+	"ce-tut-try": "튜토리얼에서 해보기",
+	"ce-tour-connected-plans": "Community는 화면을 1대에 보여줍니다. Pro는 최대 5대, Teams는 최대 25대를 연결합니다.",
+	"ce-tour-get-pro-text": "Community의 모든 기능에 더해 동시에 최대 5대, 가상 디스플레이, 원격 제어를 사용할 수 있고 신뢰할 수 있는 장치는 비밀번호가 필요 없습니다.",
+	"ce-tour-get-teams-text": "Pro의 모든 기능에 더해 동시에 최대 25대, 회의실, 수업, 모임을 위한 프레젠테이션 모드를 사용할 수 있습니다.",
+	"device-connection-id": "장치 연결 ID",
+	"no-wifi-and-lan-connection": "Wi-Fi 또는 LAN에 연결되어 있지 않습니다.",
+	"deskreen-ce-works-only-with-wifi-and-lan-networks": "Deskreen CE는 Wi-Fi 및 LAN 네트워크에서만 작동합니다.",
+	"waiting-for-connection": "연결을 기다리는 중입니다.",
+	"go-back": "뒤로",
+	"this-screen-source-will-be-seen-by-the-client": "연결된 장치에 이 화면이 표시됩니다"
 }
