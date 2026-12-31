@@ -95,7 +95,7 @@
 /* Small square icon button for rows and toolbars. */
 .dk-icon-button {
 	display: grid; place-items: center; flex: none;
-	width: var(--hit-min); height: var(--hit-min);
+	width: var(--hit-min); height: var(--hit-min); padding: 0;
 	border: 0; border-radius: var(--radius-9);
 	background: transparent; color: var(--text-3);
 	transition: background var(--dur-fast), color var(--dur-fast);
