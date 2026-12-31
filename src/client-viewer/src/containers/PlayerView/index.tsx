@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import OldDeviceNote from '../../components/OldDeviceNote';
 import PlayerControlPanel from '../../components/PlayerControlPanel';
 import VideoJSPlayer from '../../components/VideoJSPlayer';
 import {
@@ -483,11 +484,8 @@ function PlayerView({
 			unstuckActivePlayback(true);
 		}
 
-		showViewerToast(
-			nextPlaying ? t('Video stream is playing') : t('Video stream is paused'),
-			nextPlaying ? 'ok' : 'warn',
-			2000,
-		);
+		// a pause has its own words over the picture
+		if (nextPlaying) showViewerToast(t('Video stream is playing'), 'ok', 2000);
 	}, [handlePlayPause, isPlaying, t, unstuckActivePlayback]);
 
 	const handleTapResumeOverlay = useCallback(() => {
@@ -631,14 +629,18 @@ function PlayerView({
 					<span aria-hidden="true">
 						<Icon name="play" size={40} />
 					</span>
-					<b>{t('Click to Play Video')}</b>
+					<b>
+						{playbackBlocked ? t('Click to Play Video') : t('vw-paused-user')}
+					</b>
 					<small>
 						{playbackBlocked
 							? t('vw-tap-to-start')
-							: t('Video stream is paused')}
+							: t('vw-paused-user-line')}
 					</small>
 				</button>
 			) : null}
+
+			<OldDeviceNote isOverPicture />
 
 			<PlayerControlPanel
 				onSwitchChangedCallback={(isEnabled) => setIsWithControls(isEnabled)}

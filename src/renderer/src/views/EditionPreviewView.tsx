@@ -2,8 +2,9 @@ import type React from 'react';
 import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SettingsContext } from '@renderer/contexts/SettingsContext';
+import { PlanButton } from '@renderer/components/Plans/PlanButton';
 import Icon, { type IconName } from '@renderer/ui/Icon';
-import { IpcEvents } from '../../../common/IpcEvents.enum';
+import { getEverythingIn } from '@renderer/ui/plans';
 
 import proDarkArt from '../assets/brand/edition-pro-dark.svg';
 import proLightArt from '../assets/brand/edition-pro-light.svg';
@@ -71,24 +72,18 @@ const EditionPreviewView: React.FC<EditionPreviewViewProps> = ({
 
 	const benefits: string[] = isTeams
 		? [
+				getEverythingIn('teams', t),
 				t('ce-pres-benefit-1'),
 				t('ce-pres-benefit-2'),
 				t('ce-pres-benefit-3'),
-				t('ce-pres-benefit-4'),
 			]
 		: [
+				getEverythingIn('pro', t),
 				t('ce-vd-benefit-1'),
 				t('ce-vd-benefit-2'),
 				t('ce-vd-benefit-3'),
 				t('ce-vd-benefit-4'),
 			];
-
-	const handleDownload = (): void => {
-		void window.electron.ipcRenderer.invoke(
-			IpcEvents.OpenExternalLink,
-			'https://deskreen.com/download',
-		);
-	};
 
 	return (
 		<div className="edition-preview" data-plan={plan}>
@@ -109,15 +104,7 @@ const EditionPreviewView: React.FC<EditionPreviewViewProps> = ({
 							: t('ce-vd-preview-lead')}
 					</p>
 					<div className="edition-banner__actions">
-						<button
-							type="button"
-							className="dk-button edition-get"
-							data-plan={plan}
-							onClick={handleDownload}
-						>
-							<Icon name={isTeams ? 'users' : 'crown'} size={18} />
-							<span>{isTeams ? t('ce-get-teams') : t('ce-get-pro')}</span>
-						</button>
+						<PlanButton plan={plan} />
 						<button
 							type="button"
 							className="dk-button dk-button--tertiary"

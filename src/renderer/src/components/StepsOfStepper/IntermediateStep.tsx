@@ -18,7 +18,7 @@ interface IntermediateStepProps {
 	connectedDevice: Device | null;
 	handleReset: () => void;
 	onOpenConnectedDevices?: () => void;
-	onSharingStarted?: (device: Device | null) => void;
+	onOpenNetworking?: () => void;
 }
 
 export default function IntermediateStep({
@@ -31,26 +31,22 @@ export default function IntermediateStep({
 	connectedDevice,
 	handleReset,
 	onOpenConnectedDevices,
-	onSharingStarted,
+	onOpenNetworking,
 }: IntermediateStepProps): React.ReactElement {
 	const { t } = useTranslation();
 
 	const handleConfirmShare = useCallback(async (): Promise<void> => {
-		const deviceSnapshot = connectedDevice;
 		await window.electron.ipcRenderer.invoke(
 			IpcEvents.StartSharingOnWaitingForConnectionSharingSession,
 		);
 		resetPendingConnectionDevice();
 		resetUserAllowedConnection();
 		showToast(t('now-you-can-see-your-screen-on-other-device'), 'ok', 4500);
-		onSharingStarted?.(deviceSnapshot);
 		setTimeout(() => {
 			handleReset();
 		}, 700);
 	}, [
-		connectedDevice,
 		handleReset,
-		onSharingStarted,
 		resetPendingConnectionDevice,
 		resetUserAllowedConnection,
 		t,
@@ -68,7 +64,10 @@ export default function IntermediateStep({
 			}}
 		>
 			{activeStep === 0 ? (
-				<ScanQRStep onOpenConnectedDevices={onOpenConnectedDevices} />
+				<ScanQRStep
+					onOpenConnectedDevices={onOpenConnectedDevices}
+					onOpenNetworking={onOpenNetworking}
+				/>
 			) : activeStep === 1 ? (
 				<ChooseAppOrScreenStep
 					handleNextEntireScreen={handleNextEntireScreen}

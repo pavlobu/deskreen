@@ -1,0 +1,256 @@
+/* Startup picture. Written by design/startup/ce.mjs of the design kit, do not edit by hand. */
+#startup {
+	--s: clamp(180px, 42vmin, 330px);
+	position: fixed;
+	z-index: 1000;
+	inset: 0;
+	overflow: hidden;
+	background: #0d0e16;
+	color: #ffffff;
+	transition: opacity .3s ease-in-out;
+}
+:root[data-theme='light'] #startup { background: #f5f5f7; color: #0b1220; }
+#startup.is-leaving { opacity: 0; pointer-events: none; }
+.startup__sky { position: absolute; width: 90%; aspect-ratio: 1; border-radius: 50%; }
+.startup__sky:nth-child(1) { left: -28%; top: -62%; background: radial-gradient(circle, rgba(56, 120, 220, .3), rgba(56, 120, 220, 0) 66%); }
+.startup__sky:nth-child(2) { right: -30%; bottom: -74%; background: radial-gradient(circle, rgba(40, 190, 200, .18), rgba(40, 190, 200, 0) 66%); }
+:root[data-theme='light'] .startup__sky:nth-child(1) { background: radial-gradient(circle, rgba(90, 140, 250, .22), rgba(90, 140, 250, 0) 66%); }
+:root[data-theme='light'] .startup__sky:nth-child(2) { background: radial-gradient(circle, rgba(60, 205, 215, .2), rgba(60, 205, 215, 0) 66%); }
+.startup__middle { position: absolute; left: 50%; top: 50%; width: var(--s); margin: calc(var(--s) * -.7) 0 0 calc(var(--s) * -.5); }
+.startup__stage { position: relative; width: var(--s); height: var(--s); perspective: calc(var(--s) * 3); }
+.startup__glow {
+	position: absolute; left: -45%; top: -45%; width: 190%; aspect-ratio: 1; border-radius: 50%;
+	background: radial-gradient(circle, rgba(54, 116, 250, .42), rgba(44, 217, 228, .12) 42%, rgba(44, 217, 228, 0) 68%);
+	animation: startup-glow 1.2s ease-out both;
+}
+:root[data-theme='light'] .startup__glow { background: radial-gradient(circle, rgba(84, 140, 255, .3), rgba(44, 217, 228, .12) 42%, rgba(44, 217, 228, 0) 68%); }
+.startup__coin {
+	position: absolute; inset: 0; transform-style: preserve-3d;
+	animation: startup-first 3.2s linear 1.4s, startup-round 3.2s linear 4.6s infinite;
+}
+.startup__side { position: absolute; inset: 0; opacity: 0; will-change: transform, opacity; animation-duration: 1.4s; animation-timing-function: linear; animation-fill-mode: both; }
+.startup__side svg { display: block; width: 100%; height: 100%; }
+.startup__side--logo { animation-name: startup-logo; }
+.startup__side--phone { animation-name: startup-phone; }
+.startup__side--display { animation-name: startup-display; }
+.startup__tile { fill: #0a1430; stroke: rgba(150, 180, 255, .22); stroke-width: 5; }
+:root[data-theme='light'] .startup__tile { fill: #ffffff; stroke: rgba(30, 60, 140, .12); }
+.startup__light { position: absolute; inset: 0; overflow: hidden; border-radius: 22.4%; }
+.startup__light::after {
+	content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 26%;
+	background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .34), rgba(255, 255, 255, 0));
+	transform: translateX(-160%) rotate(14deg);
+	animation: startup-light 3.2s linear 1.4s infinite;
+}
+.startup__name { display: grid; justify-items: center; gap: calc(var(--s) * .075); margin-top: calc(var(--s) * -.03); animation: startup-word 1.4s linear both; }
+.startup__name svg { display: block; width: auto; overflow: visible; fill: currentColor; }
+.startup__name svg:first-child { height: calc(var(--s) * .196); }
+.startup__name svg:last-child { height: calc(var(--s) * .069); opacity: .74; }
+@keyframes startup-glow { from { opacity: 0; transform: scale(.86); } to { opacity: .62; transform: none; } }
+@keyframes startup-light { 0%, 10% { transform: translateX(-160%) rotate(14deg); } 60%, 100% { transform: translateX(500%) rotate(14deg); } }
+@keyframes startup-still { from { opacity: 0; } }
+@keyframes startup-logo {
+	0% { opacity: 0; transform: rotateX(0deg) rotateY(448deg) scale(0.444); }
+	39.286% { opacity: 0; transform: rotateX(0deg) rotateY(96.42deg) scale(0.7371); }
+	40.476% { opacity: 1; transform: rotateX(0deg) rotateY(89.27deg) scale(0.738); }
+	41.667% { opacity: 1; transform: rotateX(0deg) rotateY(82.52deg) scale(0.7386); }
+	42.857% { opacity: 1; transform: rotateX(0deg) rotateY(76.15deg) scale(0.7391); }
+	44.048% { opacity: 1; transform: rotateX(0deg) rotateY(70.14deg) scale(0.7395); }
+	45.238% { opacity: 1; transform: rotateX(0deg) rotateY(64.49deg) scale(0.7397); }
+	46.429% { opacity: 1; transform: rotateX(0deg) rotateY(59.19deg) scale(0.7399); }
+	47.619% { opacity: 1; transform: rotateX(0deg) rotateY(54.21deg) scale(0.74); }
+	48.81% { opacity: 1; transform: rotateX(0deg) rotateY(49.55deg) scale(0.74); }
+	50% { opacity: 1; transform: rotateX(0deg) rotateY(45.19deg) scale(0.74); }
+	51.19% { opacity: 1; transform: rotateX(0deg) rotateY(41.13deg) scale(0.74); }
+	52.381% { opacity: 1; transform: rotateX(0deg) rotateY(37.34deg) scale(0.74); }
+	53.571% { opacity: 1; transform: rotateX(0deg) rotateY(33.81deg) scale(0.74); }
+	54.762% { opacity: 1; transform: rotateX(0deg) rotateY(30.53deg) scale(0.74); }
+	55.952% { opacity: 1; transform: rotateX(0deg) rotateY(27.49deg) scale(0.74); }
+	57.143% { opacity: 1; transform: rotateX(0deg) rotateY(24.67deg) scale(0.74); }
+	58.333% { opacity: 1; transform: rotateX(0deg) rotateY(22.06deg) scale(0.74); }
+	59.524% { opacity: 1; transform: rotateX(0deg) rotateY(19.66deg) scale(0.74); }
+	60.714% { opacity: 1; transform: rotateX(0deg) rotateY(17.44deg) scale(0.74); }
+	61.905% { opacity: 1; transform: rotateX(0deg) rotateY(15.41deg) scale(0.74); }
+	63.095% { opacity: 1; transform: rotateX(0deg) rotateY(13.54deg) scale(0.74); }
+	64.286% { opacity: 1; transform: rotateX(0deg) rotateY(11.82deg) scale(0.74); }
+	65.476% { opacity: 1; transform: rotateX(0deg) rotateY(10.25deg) scale(0.74); }
+	66.667% { opacity: 1; transform: rotateX(0deg) rotateY(8.82deg) scale(0.74); }
+	67.857% { opacity: 1; transform: rotateX(0deg) rotateY(7.52deg) scale(0.74); }
+	69.048% { opacity: 1; transform: rotateX(0deg) rotateY(6.34deg) scale(0.74); }
+	70.238% { opacity: 1; transform: rotateX(0deg) rotateY(5.27deg) scale(0.74); }
+	71.429% { opacity: 1; transform: rotateX(0deg) rotateY(4.3deg) scale(0.74); }
+	72.619% { opacity: 1; transform: rotateX(0deg) rotateY(3.43deg) scale(0.74); }
+	73.81% { opacity: 1; transform: rotateX(0deg) rotateY(2.64deg) scale(0.74); }
+	75% { opacity: 1; transform: rotateX(0deg) rotateY(1.94deg) scale(0.74); }
+	76.19% { opacity: 1; transform: rotateX(0deg) rotateY(1.32deg) scale(0.74); }
+	77.381% { opacity: 1; transform: rotateX(0deg) rotateY(0.76deg) scale(0.74); }
+	78.571% { opacity: 1; transform: rotateX(0deg) rotateY(0.27deg) scale(0.74); }
+	79.762% { opacity: 1; transform: rotateX(0deg) rotateY(-0.16deg) scale(0.74); }
+	80.952% { opacity: 1; transform: rotateX(0deg) rotateY(-0.52deg) scale(0.74); }
+	82.143% { opacity: 1; transform: rotateX(0deg) rotateY(-0.81deg) scale(0.74); }
+	83.333% { opacity: 1; transform: rotateX(0deg) rotateY(-1.01deg) scale(0.74); }
+	84.524% { opacity: 1; transform: rotateX(0deg) rotateY(-1.14deg) scale(0.74); }
+	85.714% { opacity: 1; transform: rotateX(0deg) rotateY(-1.2deg) scale(0.74); }
+	86.905% { opacity: 1; transform: rotateX(0deg) rotateY(-1.18deg) scale(0.74); }
+	88.095% { opacity: 1; transform: rotateX(0deg) rotateY(-1.12deg) scale(0.74); }
+	89.286% { opacity: 1; transform: rotateX(0deg) rotateY(-1.01deg) scale(0.74); }
+	90.476% { opacity: 1; transform: rotateX(0deg) rotateY(-0.87deg) scale(0.74); }
+	91.667% { opacity: 1; transform: rotateX(0deg) rotateY(-0.71deg) scale(0.74); }
+	92.857% { opacity: 1; transform: rotateX(0deg) rotateY(-0.55deg) scale(0.74); }
+	94.048% { opacity: 1; transform: rotateX(0deg) rotateY(-0.4deg) scale(0.74); }
+	95.238% { opacity: 1; transform: rotateX(0deg) rotateY(-0.26deg) scale(0.74); }
+	96.429% { opacity: 1; transform: rotateX(0deg) rotateY(-0.15deg) scale(0.74); }
+	97.619% { opacity: 1; transform: rotateX(0deg) rotateY(-0.07deg) scale(0.74); }
+	98.81% { opacity: 1; transform: rotateX(0deg) rotateY(-0.02deg) scale(0.74); }
+	100% { opacity: 1; transform: rotateX(0deg) rotateY(0deg) scale(0.74); }
+}
+@keyframes startup-phone {
+	0% { opacity: 0; transform: rotateX(0deg) rotateY(268deg) scale(0.444); }
+	19.048% { opacity: 0; transform: rotateX(0deg) rotateY(100.45deg) scale(0.6698); }
+	20.238% { opacity: 1; transform: rotateX(0deg) rotateY(86.81deg) scale(0.6776); }
+	21.429% { opacity: 1; transform: rotateX(0deg) rotateY(73.39deg) scale(0.6848); }
+	22.619% { opacity: 1; transform: rotateX(0deg) rotateY(60.23deg) scale(0.6914); }
+	23.81% { opacity: 1; transform: rotateX(0deg) rotateY(47.37deg) scale(0.6975); }
+	25% { opacity: 1; transform: rotateX(0deg) rotateY(34.85deg) scale(0.703); }
+	26.19% { opacity: 1; transform: rotateX(0deg) rotateY(22.7deg) scale(0.708); }
+	27.381% { opacity: 1; transform: rotateX(0deg) rotateY(10.93deg) scale(0.7126); }
+	28.571% { opacity: 1; transform: rotateX(0deg) rotateY(-0.44deg) scale(0.7167); }
+	29.762% { opacity: 1; transform: rotateX(0deg) rotateY(-11.39deg) scale(0.7204); }
+	30.952% { opacity: 1; transform: rotateX(0deg) rotateY(-21.92deg) scale(0.7236); }
+	32.143% { opacity: 1; transform: rotateX(0deg) rotateY(-32.01deg) scale(0.7265); }
+	33.333% { opacity: 1; transform: rotateX(0deg) rotateY(-41.67deg) scale(0.729); }
+	34.524% { opacity: 1; transform: rotateX(0deg) rotateY(-50.9deg) scale(0.7312); }
+	35.714% { opacity: 1; transform: rotateX(0deg) rotateY(-59.7deg) scale(0.7331); }
+	36.905% { opacity: 1; transform: rotateX(0deg) rotateY(-68.08deg) scale(0.7347); }
+	38.095% { opacity: 1; transform: rotateX(0deg) rotateY(-76.04deg) scale(0.736); }
+	39.286% { opacity: 1; transform: rotateX(0deg) rotateY(-83.58deg) scale(0.7371); }
+	40.476% { opacity: 0; transform: rotateX(0deg) rotateY(-90.73deg) scale(0.738); }
+	100% { opacity: 0; transform: rotateX(0deg) rotateY(-180deg) scale(0.74); }
+}
+@keyframes startup-display {
+	0% { opacity: 0; transform: rotateX(0deg) rotateY(88deg) scale(0.444); }
+	1.19% { opacity: 0.12; transform: rotateX(0deg) rotateY(86.74deg) scale(0.4646); }
+	2.381% { opacity: 0.23; transform: rotateX(0deg) rotateY(83.18deg) scale(0.4843); }
+	3.571% { opacity: 0.35; transform: rotateX(0deg) rotateY(77.61deg) scale(0.503); }
+	4.762% { opacity: 0.47; transform: rotateX(0deg) rotateY(70.33deg) scale(0.5208); }
+	5.952% { opacity: 0.58; transform: rotateX(0deg) rotateY(61.58deg) scale(0.5376); }
+	7.143% { opacity: 0.7; transform: rotateX(0deg) rotateY(51.59deg) scale(0.5536); }
+	8.333% { opacity: 0.82; transform: rotateX(0deg) rotateY(40.56deg) scale(0.5687); }
+	9.524% { opacity: 0.93; transform: rotateX(0deg) rotateY(28.7deg) scale(0.583); }
+	10.714% { opacity: 1; transform: rotateX(0deg) rotateY(16.16deg) scale(0.5964); }
+	11.905% { opacity: 1; transform: rotateX(0deg) rotateY(3.1deg) scale(0.6091); }
+	13.095% { opacity: 1; transform: rotateX(0deg) rotateY(-10.35deg) scale(0.621); }
+	14.286% { opacity: 1; transform: rotateX(0deg) rotateY(-24.05deg) scale(0.6321); }
+	15.476% { opacity: 1; transform: rotateX(0deg) rotateY(-37.92deg) scale(0.6426); }
+	16.667% { opacity: 1; transform: rotateX(0deg) rotateY(-51.84deg) scale(0.6523); }
+	17.857% { opacity: 1; transform: rotateX(0deg) rotateY(-65.74deg) scale(0.6614); }
+	19.048% { opacity: 1; transform: rotateX(0deg) rotateY(-79.55deg) scale(0.6698); }
+	20.238% { opacity: 0; transform: rotateX(0deg) rotateY(-93.19deg) scale(0.6776); }
+	100% { opacity: 0; transform: rotateX(0deg) rotateY(-360deg) scale(0.74); }
+}
+@keyframes startup-word {
+	0% { opacity: 0; transform: translateY(10px); }
+	60.714% { opacity: 0; transform: translateY(10px); }
+	61.905% { opacity: 0.049; transform: translateY(9.51px); }
+	63.095% { opacity: 0.165; transform: translateY(8.35px); }
+	64.286% { opacity: 0.271; transform: translateY(7.29px); }
+	65.476% { opacity: 0.368; transform: translateY(6.32px); }
+	66.667% { opacity: 0.455; transform: translateY(5.45px); }
+	67.857% { opacity: 0.535; transform: translateY(4.65px); }
+	69.048% { opacity: 0.606; transform: translateY(3.94px); }
+	70.238% { opacity: 0.669; transform: translateY(3.31px); }
+	71.429% { opacity: 0.725; transform: translateY(2.75px); }
+	72.619% { opacity: 0.775; transform: translateY(2.25px); }
+	73.81% { opacity: 0.818; transform: translateY(1.82px); }
+	75% { opacity: 0.855; transform: translateY(1.45px); }
+	76.19% { opacity: 0.887; transform: translateY(1.13px); }
+	77.381% { opacity: 0.914; transform: translateY(0.86px); }
+	78.571% { opacity: 0.936; transform: translateY(0.64px); }
+	79.762% { opacity: 0.954; transform: translateY(0.46px); }
+	80.952% { opacity: 0.968; transform: translateY(0.32px); }
+	82.143% { opacity: 0.979; transform: translateY(0.21px); }
+	83.333% { opacity: 0.987; transform: translateY(0.13px); }
+	84.524% { opacity: 0.993; transform: translateY(0.07px); }
+	85.714% { opacity: 0.997; transform: translateY(0.03px); }
+	86.905% { opacity: 0.999; transform: translateY(0.01px); }
+	88.095% { opacity: 1; transform: translateY(0px); }
+	89.286% { opacity: 1; transform: translateY(0px); }
+	90.476% { opacity: 1; transform: translateY(0px); }
+	100% { opacity: 1; transform: translateY(0px); }
+}
+@keyframes startup-first {
+	0% { transform: rotateX(0deg) rotateY(0deg); }
+	3.125% { transform: rotateX(-0.02deg) rotateY(0.62deg); }
+	6.25% { transform: rotateX(-0.21deg) rotateY(3.98deg); }
+	9.375% { transform: rotateX(-0.72deg) rotateY(8.98deg); }
+	12.5% { transform: rotateX(-1.32deg) rotateY(12.02deg); }
+	15.625% { transform: rotateX(-2deg) rotateY(14.13deg); }
+	18.75% { transform: rotateX(-2.78deg) rotateY(15.71deg); }
+	21.875% { transform: rotateX(-3.62deg) rotateY(16.67deg); }
+	25% { transform: rotateX(-4.5deg) rotateY(17deg); }
+	28.125% { transform: rotateX(-5.38deg) rotateY(16.67deg); }
+	31.25% { transform: rotateX(-6.22deg) rotateY(15.71deg); }
+	34.375% { transform: rotateX(-7deg) rotateY(14.13deg); }
+	37.5% { transform: rotateX(-7.68deg) rotateY(12.02deg); }
+	40.625% { transform: rotateX(-8.24deg) rotateY(9.44deg); }
+	43.75% { transform: rotateX(-8.66deg) rotateY(6.51deg); }
+	46.875% { transform: rotateX(-8.91deg) rotateY(3.32deg); }
+	50% { transform: rotateX(-9deg) rotateY(0deg); }
+	53.125% { transform: rotateX(-8.91deg) rotateY(-3.32deg); }
+	56.25% { transform: rotateX(-8.66deg) rotateY(-6.51deg); }
+	59.375% { transform: rotateX(-8.24deg) rotateY(-9.44deg); }
+	62.5% { transform: rotateX(-7.68deg) rotateY(-12.02deg); }
+	65.625% { transform: rotateX(-7deg) rotateY(-14.13deg); }
+	68.75% { transform: rotateX(-6.22deg) rotateY(-15.71deg); }
+	71.875% { transform: rotateX(-5.38deg) rotateY(-16.67deg); }
+	75% { transform: rotateX(-4.5deg) rotateY(-17deg); }
+	78.125% { transform: rotateX(-3.62deg) rotateY(-16.67deg); }
+	81.25% { transform: rotateX(-2.78deg) rotateY(-15.71deg); }
+	84.375% { transform: rotateX(-2deg) rotateY(-14.13deg); }
+	87.5% { transform: rotateX(-1.32deg) rotateY(-12.02deg); }
+	90.625% { transform: rotateX(-0.76deg) rotateY(-9.44deg); }
+	93.75% { transform: rotateX(-0.34deg) rotateY(-6.51deg); }
+	96.875% { transform: rotateX(-0.09deg) rotateY(-3.32deg); }
+	100% { transform: rotateX(0deg) rotateY(0deg); }
+}
+@keyframes startup-round {
+	0% { transform: rotateX(0deg) rotateY(0deg); }
+	3.125% { transform: rotateX(-0.09deg) rotateY(3.32deg); }
+	6.25% { transform: rotateX(-0.34deg) rotateY(6.51deg); }
+	9.375% { transform: rotateX(-0.76deg) rotateY(9.44deg); }
+	12.5% { transform: rotateX(-1.32deg) rotateY(12.02deg); }
+	15.625% { transform: rotateX(-2deg) rotateY(14.13deg); }
+	18.75% { transform: rotateX(-2.78deg) rotateY(15.71deg); }
+	21.875% { transform: rotateX(-3.62deg) rotateY(16.67deg); }
+	25% { transform: rotateX(-4.5deg) rotateY(17deg); }
+	28.125% { transform: rotateX(-5.38deg) rotateY(16.67deg); }
+	31.25% { transform: rotateX(-6.22deg) rotateY(15.71deg); }
+	34.375% { transform: rotateX(-7deg) rotateY(14.13deg); }
+	37.5% { transform: rotateX(-7.68deg) rotateY(12.02deg); }
+	40.625% { transform: rotateX(-8.24deg) rotateY(9.44deg); }
+	43.75% { transform: rotateX(-8.66deg) rotateY(6.51deg); }
+	46.875% { transform: rotateX(-8.91deg) rotateY(3.32deg); }
+	50% { transform: rotateX(-9deg) rotateY(0deg); }
+	53.125% { transform: rotateX(-8.91deg) rotateY(-3.32deg); }
+	56.25% { transform: rotateX(-8.66deg) rotateY(-6.51deg); }
+	59.375% { transform: rotateX(-8.24deg) rotateY(-9.44deg); }
+	62.5% { transform: rotateX(-7.68deg) rotateY(-12.02deg); }
+	65.625% { transform: rotateX(-7deg) rotateY(-14.13deg); }
+	68.75% { transform: rotateX(-6.22deg) rotateY(-15.71deg); }
+	71.875% { transform: rotateX(-5.38deg) rotateY(-16.67deg); }
+	75% { transform: rotateX(-4.5deg) rotateY(-17deg); }
+	78.125% { transform: rotateX(-3.62deg) rotateY(-16.67deg); }
+	81.25% { transform: rotateX(-2.78deg) rotateY(-15.71deg); }
+	84.375% { transform: rotateX(-2deg) rotateY(-14.13deg); }
+	87.5% { transform: rotateX(-1.32deg) rotateY(-12.02deg); }
+	90.625% { transform: rotateX(-0.76deg) rotateY(-9.44deg); }
+	93.75% { transform: rotateX(-0.34deg) rotateY(-6.51deg); }
+	96.875% { transform: rotateX(-0.09deg) rotateY(-3.32deg); }
+	100% { transform: rotateX(0deg) rotateY(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.startup__coin, .startup__light::after { animation: none; }
+	.startup__side--phone, .startup__side--display, .startup__light { display: none; }
+	.startup__side--logo { opacity: 1; transform: scale(0.74); animation: startup-still .5s ease-in-out both; }
+	.startup__glow, .startup__name { animation: startup-still .5s ease-in-out both; }
+}

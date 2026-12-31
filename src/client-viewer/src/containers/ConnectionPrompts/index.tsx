@@ -1,8 +1,9 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ErrorMessageType } from '../../components/ErrorDialog/ErrorMessageEnum';
 import MyDeviceInfoCard from '../../components/MyDeviceInfoCard';
+import OldDeviceNote from '../../components/OldDeviceNote';
 import PrivacyControlDialog from '../../components/PrivacyControlDialog';
 import i18nInstance from '../../config/i18n';
 import Aurora from '../../ui/Aurora';
@@ -14,6 +15,7 @@ import Icon, { type ViewerIconName } from '../../ui/Icon';
 import Logo from '../../ui/Logo';
 import { AVAILABLE_LANGUAGES } from '../../ui/theme';
 import { showViewerToast } from '../../ui/toastStore';
+import { useChoiceList } from '../../ui/useChoiceList';
 import reloadPage from '../../utils/reloadPage';
 import ConnectionDrawing, { type HostScreen } from './ConnectionDrawing';
 import { type LobbyPage, lobbyPage } from './lobbyPage';
@@ -94,29 +96,9 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 	const { t, i18n } = useTranslation();
 	const [isLangOpen, setIsLangOpen] = useState(false);
 	const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
-	const langRef = useRef<HTMLSpanElement | null>(null);
+	const languages = useChoiceList<HTMLSpanElement>(isLangOpen, setIsLangOpen);
 	const detectedDeviceKind = useMemo(() => getViewerDeviceKind(), []);
 	const deviceKind = forcedDeviceKind ?? detectedDeviceKind;
-
-	useEffect(() => {
-		if (!isLangOpen) return;
-		const onOutside = (event: Event): void => {
-			if (
-				!(
-					event.target instanceof Node &&
-					langRef.current?.contains(event.target)
-				)
-			) {
-				setIsLangOpen(false);
-			}
-		};
-		document.addEventListener('pointerdown', onOutside);
-		document.addEventListener('focusin', onOutside);
-		return () => {
-			document.removeEventListener('pointerdown', onOutside);
-			document.removeEventListener('focusin', onOutside);
-		};
-	}, [isLangOpen]);
 
 	const currentLang = i18n.language || 'en';
 	const activeLangName =
@@ -124,7 +106,7 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 		'English';
 
 	const handleSelectLang = (code: string): void => {
-		setIsLangOpen(false);
+		languages.close();
 		void i18nInstance.changeLanguage(code);
 	};
 
@@ -164,13 +146,9 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 
 				<span className="vw-hd-r">
 					<span
-						ref={langRef}
+						ref={languages.box}
 						className="vw-lang"
-						onKeyDown={(event) => {
-							if (event.key !== 'Escape' || !isLangOpen) return;
-							event.stopPropagation();
-							setIsLangOpen(false);
-						}}
+						onKeyDown={languages.onKeyDown}
 					>
 						<button
 							type="button"
@@ -178,7 +156,7 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 							aria-haspopup="listbox"
 							aria-expanded={isLangOpen}
 							aria-label={`${t('vw-language')}: ${activeLangName}`}
-							onClick={() => setIsLangOpen((prev) => !prev)}
+							onClick={languages.toggle}
 						>
 							<Icon name="world" size={18} />
 							<span>{activeLangName}</span>
@@ -196,6 +174,7 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 										key={lang.code}
 										type="button"
 										role="option"
+										tabIndex={-1}
 										aria-selected={currentLang === lang.code}
 										className={currentLang === lang.code ? 'on' : ''}
 										onClick={() => handleSelectLang(lang.code)}
@@ -259,6 +238,8 @@ const ConnectionPrompts: React.FC<ConnectionPromptsProps> = ({
 							</button>
 						</div>
 					) : null}
+
+					<OldDeviceNote />
 				</div>
 
 				{hasDetails ? (

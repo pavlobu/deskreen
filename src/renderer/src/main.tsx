@@ -38,11 +38,20 @@ import './styles/picker.css';
 import './styles/qr.css';
 import './styles/shell.css';
 import './styles/appearance.css';
+import './styles/tutorials.css';
 import './styles/edition.css';
-import { StrictMode, Suspense } from 'react';
+import { StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import Root from './containers/Root';
 import { i18nInitPromise } from './configs/i18next.config.client';
+import { finishStartup } from './ui/startup';
+
+const StartupEnd = (): null => {
+	useEffect(() => {
+		void finishStartup();
+	}, []);
+	return null;
+};
 
 i18nInitPromise.then(() => {
 	const rootEl = document.getElementById('root');
@@ -51,6 +60,7 @@ i18nInitPromise.then(() => {
 		<StrictMode>
 			<Suspense fallback={null}>
 				<Root />
+				<StartupEnd />
 			</Suspense>
 		</StrictMode>,
 	);

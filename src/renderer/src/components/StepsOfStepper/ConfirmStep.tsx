@@ -6,6 +6,7 @@ import DeviceInfoCallout from '../DeviceInfoCallout';
 import type { Device } from '../../../../common/Device';
 import { IpcEvents } from '../../../../common/IpcEvents.enum';
 import Icon from '@renderer/ui/Icon';
+import { setDefaultSource, useDefaultSource } from '@renderer/ui/sharingHistory';
 
 interface ConfirmStepProps {
 	device: Device | null;
@@ -23,7 +24,36 @@ export default function ConfirmStep({
 		setWaitingForConnectionSharingSessionSourceId,
 	] = useState<string | undefined>();
 	const [isConfirming, setIsConfirming] = useState(false);
+	const [isWaylandSession, setIsWaylandSession] = useState(true);
+	const [isKeepingSource, setIsKeepingSource] = useState(false);
+	const defaultSource = useDefaultSource();
 	const { t } = useTranslation();
+	const sourceId = waitingForConnectionSharingSessionSourceId;
+	// the system asks again every time on wayland, and a window is gone after its app was closed
+	const canKeepSource =
+		sourceId?.startsWith('screen:') === true && !isWaylandSession;
+
+	useEffect(() => {
+		setIsKeepingSource(
+			sourceId !== undefined && defaultSource?.id === sourceId,
+		);
+	}, [defaultSource, sourceId]);
+
+	const keepSource = async (): Promise<void> => {
+		if (!canKeepSource || !sourceId) return;
+		if (!isKeepingSource) {
+			if (defaultSource?.id === sourceId) setDefaultSource(null);
+			return;
+		}
+		const sources = await window.electron.ipcRenderer.invoke(
+			IpcEvents.GetDesktopCapturerServiceSourcesByIds,
+			[sourceId],
+		);
+		setDefaultSource({
+			id: sourceId,
+			name: sources?.[sourceId]?.source?.name ?? '',
+		});
+	};
 
 	useEffect(() => {
 		let cancelled = false;
@@ -35,6 +65,12 @@ export default function ConfirmStep({
 				}
 			})
 			.catch((e) => console.error(e));
+		window.electron.ipcRenderer
+			.invoke(IpcEvents.GetIsLinuxWaylandSession)
+			.then((value) => {
+				if (!cancelled) setIsWaylandSession(Boolean(value));
+			})
+			.catch((e) => console.error(e));
 		return () => {
 			cancelled = true;
 		};
@@ -44,6 +80,7 @@ export default function ConfirmStep({
 		if (isConfirming) return;
 		setIsConfirming(true);
 		try {
+			await keepSource();
 			await onConfirm();
 		} finally {
 			setIsConfirming(false);
@@ -109,9 +146,25 @@ export default function ConfirmStep({
 						sharingSourceID={waitingForConnectionSharingSessionSourceId}
 					/>
 
+					{canKeepSource ? (
+						<label className="dk-checkbox">
+							<input
+								type="checkbox"
+								className="dk-checkbox__input"
+								checked={isKeepingSource}
+								onChange={(event) => setIsKeepingSource(event.target.checked)}
+							/>
+							<span className="dk-checkbox__box" aria-hidden="true">
+								{isKeepingSource ? <Icon name="check" size={14} /> : null}
+							</span>
+							<span>{t('ce-keep-source')}</span>
+						</label>
+					) : null}
+
 					<div style={{ marginTop: 'auto' }}>
 						<button
 							type="button"
+							data-coach="confirm"
 							className={`dk-button dk-button--primary ce-confirm-btn${isConfirming ? ' is-busy' : ''}`}
 							onClick={() => {
 								void handleConfirmClick();

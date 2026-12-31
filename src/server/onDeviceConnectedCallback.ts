@@ -1,5 +1,6 @@
 import { IpcEvents } from '../common/IpcEvents.enum';
 import { getDeskreenGlobal } from '../main/helpers/getDeskreenGlobal';
+import { notifyDeviceAsks } from '../main/helpers/hostExtras';
 import { deskreenApp } from '../main';
 import { Device } from '../common/Device';
 import SharingSessionStatusEnum from '../features/SharingSessionService/SharingSessionStatusEnum';
@@ -21,4 +22,5 @@ export function onDeviceConnectedCallback(device: Device): void {
 		IpcEvents.SetPendingConnectionDevice,
 		device,
 	);
+	notifyDeviceAsks(deskreenApp.mainWindow, device);
 }

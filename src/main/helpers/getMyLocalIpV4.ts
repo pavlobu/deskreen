@@ -1,4 +1,6 @@
 import os from "os";
+import type { NetworkInterfaceInfo } from "../../common/hostSettings";
+import { getHostSettings } from "./hostSettingsStore";
 
 // Wi-Fi interface patterns for detection and prioritization
 const macosWifiInterfaces = ["en0", "en1"]; // macOS Wi-Fi interfaces (commonly en0, en1, though can also be Ethernet)
@@ -133,6 +135,24 @@ function isVirtualInterface(interfaceName: string, interfaceMacAddress: string):
   return false;
 }
 
+/** Every adapter with an IPv4 address, for the choice in the settings. */
+export function getNetworkInterfaces(): NetworkInterfaceInfo[] {
+  return Object.entries(os.networkInterfaces()).flatMap(([name, networks]) => {
+    const network = networks?.find(
+      (item) => !item.internal && item.family === "IPv4",
+    );
+    if (!network) return [];
+    return [
+      {
+        name,
+        address: network.address,
+        isVirtual:
+          name.startsWith("bridge") || isVirtualInterface(name, network.mac),
+      },
+    ];
+  });
+}
+
 /**
  * Get the active network interface name and its IPv4 address
  * Prioritizes Wi-Fi interfaces across all operating systems
@@ -190,6 +210,13 @@ export function getActiveNetworkInterface(): { interfaceName: string; ipAddress:
 }
 
 export default function getMyLocalIpV4(): string | undefined {
+  // The host picked an adapter. While it has no address, auto-detect takes over.
+  const chosenName = getHostSettings().networkInterface;
+  const chosen = chosenName
+    ? getNetworkInterfaces().find((item) => item.name === chosenName)
+    : undefined;
+  if (chosen) return chosen.address;
+
   // Get network interfaces
   const networkInterfaces = os.networkInterfaces();
   let localIp: string | undefined;

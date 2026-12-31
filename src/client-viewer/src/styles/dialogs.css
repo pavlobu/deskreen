@@ -214,6 +214,9 @@
 .vw-langs button:hover {
 	background: var(--hover);
 }
+.vw-langs button:focus {
+	outline-offset: -2px;
+}
 .vw-langs button svg {
 	visibility: hidden;
 	color: var(--pri);
@@ -754,4 +757,8 @@
 }
 .vw-toast > svg {
 	color: var(--succ-text);
+}
+/* a dialog that starts at its heading shows no ring there */
+.vw-dlg h2:focus {
+	outline: none;
 }

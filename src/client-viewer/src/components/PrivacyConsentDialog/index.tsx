@@ -1,11 +1,13 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18nInstance from '../../config/i18n';
 import Aurora from '../../ui/Aurora';
 import Icon from '../../ui/Icon';
 import ModalOverlay from '../../ui/ModalOverlay';
 import { AVAILABLE_LANGUAGES } from '../../ui/theme';
+import UsageData from '../../ui/UsageData';
+import { useChoiceList } from '../../ui/useChoiceList';
 
 interface PrivacyConsentDialogProps {
 	isOpen: boolean;
@@ -21,8 +23,7 @@ const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
 	const { t, i18n } = useTranslation();
 	const [currentLanguage, setCurrentLanguage] = useState(i18n.language || 'en');
 	const [isLangOpen, setIsLangOpen] = useState(false);
-	const [isWhyOpen, setIsWhyOpen] = useState(false);
-	const langMenuRef = useRef<HTMLDivElement | null>(null);
+	const languages = useChoiceList<HTMLDivElement>(isLangOpen, setIsLangOpen);
 
 	useEffect(() => {
 		const handleLanguageChanged = (): void => {
@@ -36,20 +37,6 @@ const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
 		};
 	}, []);
 
-	useEffect(() => {
-		if (!isLangOpen) return;
-		const onMouseDown = (event: MouseEvent): void => {
-			if (
-				langMenuRef.current &&
-				!langMenuRef.current.contains(event.target as Node)
-			) {
-				setIsLangOpen(false);
-			}
-		};
-		document.addEventListener('mousedown', onMouseDown);
-		return () => document.removeEventListener('mousedown', onMouseDown);
-	}, [isLangOpen]);
-
 	if (!isOpen) return null;
 
 	const activeLangName =
@@ -57,7 +44,7 @@ const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
 		'English';
 
 	const handleSelectLang = (code: string): void => {
-		setIsLangOpen(false);
+		languages.close();
 		i18nInstance
 			.changeLanguage(code)
 			.then(() => {
@@ -79,15 +66,21 @@ const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
 			<div className="vw-dlg is-consent privacy-consent-dialog">
 					<div className="vw-dlg-top">
 						<span className="vw-ic pri" aria-hidden="true">
-							<Icon name="shield-check" size={24} />
+							<Icon name="chart-bar" size={24} />
 						</span>
 
-						<div ref={langMenuRef} style={{ position: 'relative' }}>
+						<div
+							ref={languages.box}
+							style={{ position: 'relative' }}
+							onKeyDown={languages.onKeyDown}
+						>
 							<button
 								type="button"
 								className="vw-hb"
+								aria-haspopup="menu"
 								aria-expanded={isLangOpen}
-								onClick={() => setIsLangOpen((prev) => !prev)}
+								aria-label={`${t('vw-language')}: ${activeLangName}`}
+								onClick={languages.toggle}
 							>
 								<Icon name="language" size={18} />
 								<span>{activeLangName}</span>
@@ -101,6 +94,7 @@ const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
 											key={lang.code}
 											type="button"
 											role="menuitemradio"
+											tabIndex={-1}
 											aria-checked={currentLanguage === lang.code}
 											className={currentLanguage === lang.code ? 'on' : ''}
 											onClick={() => handleSelectLang(lang.code)}
@@ -114,96 +108,31 @@ const PrivacyConsentDialog: React.FC<PrivacyConsentDialogProps> = ({
 						</div>
 					</div>
 
-					<h2 id="privacy-consent-title">
-						{t('Privacy Notice: Analytics in Deskreen CE Viewer')}
+					<h2 id="privacy-consent-title" data-autofocus="" tabIndex={-1}>
+						{t('vw-consent-title')}
 					</h2>
 
-					<p className="vw-p">
-						{t(
-							'This app uses Google Analytics (a free service by Google) to anonymously track basic usage data. This helps us understand how people use the app so we can improve it for everyone.',
-						)}
-					</p>
+					<p className="vw-p">{t('vw-consent-line')}</p>
 
-					<div className="vw-data">
-						<div className="y">
-							<b>
-								<Icon name="info-circle" size={17} />
-								<span>{t('What we collect:')}</span>
-							</b>
-							<ul>
-								<li>{t('Page views (which screens you visit)')}</li>
-								<li>{t('Time spent on pages')}</li>
-								<li>{t('Basic device info (browser type, screen size)')}</li>
-								<li>
-									{t(
-										'Your IP address (anonymized — last part removed for privacy)',
-									)}
-								</li>
-							</ul>
-						</div>
-
-						<div className="n">
-							<b>
-								<Icon name="shield-check" size={17} />
-								<span>{t("What we DON'T collect:")}</span>
-							</b>
-							<ul>
-								<li>{t('Personal info (names, emails, passwords)')}</li>
-								<li>{t('Exact location')}</li>
-								<li>{t('Any files or content you interact with')}</li>
-							</ul>
-						</div>
-					</div>
-
-					<div>
-						<button
-							type="button"
-							className="vw-fold"
-							aria-expanded={isWhyOpen}
-							onClick={() => setIsWhyOpen((prev) => !prev)}
-						>
-							<span>{t('Why anonymous?')}</span>
-							<Icon name="chevron-down" size={18} />
-						</button>
-						{isWhyOpen ? (
-							<div className="vw-why">
-								<p>
-									{t(
-										'Your IP is automatically shortened, and no one can identify you personally from this data.',
-									)}
-								</p>
-								<p>
-									{t('Data goes to: Google Analytics. See')}{' '}
-									<a
-										href="https://policies.google.com/privacy"
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										<span>{t('their privacy policy')}</span>
-										<Icon name="external-link" size={14} />
-									</a>
-								</p>
-							</div>
-						) : null}
-					</div>
+					<UsageData />
 
 					<div className="vw-answer privacy-consent-buttons-container">
 						<button
 							type="button"
 							className="vw-btn pri allow-analytics-button"
 							onClick={onAccept}
-							autoFocus
 						>
-							{t('Allow')}
+							{t('vw-consent-allow')}
 						</button>
 						<button
 							type="button"
 							className="vw-deny-link disagree-analytics-button"
 							onClick={onOptOut}
 						>
-							{t('Deny')}
+							{t('vw-consent-deny')}
 						</button>
 					</div>
+					<p className="vw-foot">{t('vw-consent-later')}</p>
 			</div>
 		</ModalOverlay>
 	);

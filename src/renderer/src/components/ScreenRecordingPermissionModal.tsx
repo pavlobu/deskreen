@@ -10,7 +10,7 @@ interface ScreenRecordingPermissionModalProps {
 	isOpen: boolean;
 }
 
-const MACOS_SCREEN_RECORDING_SETTINGS_URL =
+export const MACOS_SCREEN_RECORDING_SETTINGS_URL =
 	'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
 
 const ScreenRecordingPermissionModal: React.FC<

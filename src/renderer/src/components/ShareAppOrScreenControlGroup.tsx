@@ -121,7 +121,7 @@ export default function ShareAppOrScreenControlGroup({
 		: '';
 
 	return (
-		<section className="ce-picker-panel" id="secure-select">
+		<section className="ce-picker-panel" id="secure-select" data-coach="pick">
 			<div className="picker-kinds">
 				<div>
 					<h2 className="picker-heading">

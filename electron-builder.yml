@@ -15,6 +15,7 @@ extraResources:
 asarUnpack:
   - resources/**
 win:
+  icon: build/icon.ico
   artifactName: ${name}-${version}-${arch}.${ext}
   executableName: Deskreen CE
   target:
@@ -27,6 +28,7 @@ win:
     certificateProfileName: "DeskreenPro"
 nsis: null
 mac:
+  icon: build/icon.icns
   artifactName: ${name}-${version}-${arch}.${ext}
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
@@ -35,7 +37,9 @@ mac:
   notarize: false
 dmg:
   artifactName: ${name}-${version}-${arch}.${ext}
+  icon: build/icon.icns
 linux:
+  icon: build/icons
   target:
     - AppImage
     - rpm

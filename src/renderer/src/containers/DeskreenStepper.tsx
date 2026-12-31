@@ -15,7 +15,9 @@ interface DeskreenStepperProps {
 	setPendingConnectionDevice: (device: Device | null) => void;
 	handleReset: () => void;
 	onOpenConnectedDevices: () => void;
-	onSharingStarted: (device: Device | null) => void;
+	/** the source kept for new devices was taken, nobody had to choose one */
+	isSourceSkipped: boolean;
+	onOpenNetworking: () => void;
 }
 
 const DeskreenStepper: React.FC<DeskreenStepperProps> = ({
@@ -27,7 +29,8 @@ const DeskreenStepper: React.FC<DeskreenStepperProps> = ({
 	setPendingConnectionDevice,
 	handleReset,
 	onOpenConnectedDevices,
-	onSharingStarted,
+	isSourceSkipped,
+	onOpenNetworking,
 }) => {
 	const { t } = useTranslation();
 	const [, setIsEntireScreenSelected] = useState(false);
@@ -85,7 +88,12 @@ const DeskreenStepper: React.FC<DeskreenStepperProps> = ({
 											<Icon name="check" size={14} />
 										</span>
 									</span>
-									<span>{label}</span>
+									<span className="ce-step-label">
+										{label}
+										{idx === 1 && isSourceSkipped ? (
+											<small>{t('ce-step-skipped')}</small>
+										) : null}
+									</span>
 								</div>
 								{idx < steps.length - 1 ? (
 									<span
@@ -161,7 +169,7 @@ const DeskreenStepper: React.FC<DeskreenStepperProps> = ({
 				connectedDevice={pendingConnectionDevice}
 				handleReset={handleReset}
 				onOpenConnectedDevices={onOpenConnectedDevices}
-				onSharingStarted={onSharingStarted}
+				onOpenNetworking={onOpenNetworking}
 			/>
 		</div>
 	);

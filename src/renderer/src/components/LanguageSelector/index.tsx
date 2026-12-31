@@ -50,9 +50,12 @@ export default function LanguageSelector({
 	const listRef = useRef<HTMLDivElement | null>(null);
 	const typeAheadRef = useRef({ query: '', at: 0 });
 	const requestIdRef = useRef(0);
+	const pointerRef = useRef('');
 
 	const [isOpen, setIsOpen] = useState(false);
 	const [activeIndex, setActiveIndex] = useState(0);
+	const activeIndexRef = useRef(0);
+	activeIndexRef.current = activeIndex;
 	const [popoverStyle, setPopoverStyle] = useState<PopoverStyle | null>(null);
 
 	const isoToFull = useMemo(() => getLangISOKeyToLangFullNameMap(), []);
@@ -124,11 +127,7 @@ export default function LanguageSelector({
 
 	const closeDropdown = useCallback((returnFocus = false) => {
 		setIsOpen(false);
-		if (returnFocus) {
-			requestAnimationFrame(() => {
-				triggerRef.current?.focus({ preventScroll: true });
-			});
-		}
+		if (returnFocus) triggerRef.current?.focus({ preventScroll: true });
 	}, []);
 
 	const openDropdown = useCallback(() => {
@@ -137,8 +136,51 @@ export default function LanguageSelector({
 			options.findIndex((item) => item.code === activeCode),
 		);
 		setActiveIndex(idx);
+		pointerRef.current = '';
 		setIsOpen(true);
 	}, [activeCode, options]);
+
+	// scrolls only the list. scrollIntoView would move the page behind it as well.
+	const revealOption = useCallback((index: number) => {
+		const list = listRef.current;
+		const row = list?.children[index] as HTMLElement | undefined;
+		if (!list || !row) return;
+		const top = row.offsetTop - 6;
+		const bottom = row.offsetTop + row.offsetHeight + 6;
+		if (top < list.scrollTop) list.scrollTop = top;
+		else if (bottom > list.scrollTop + list.clientHeight) {
+			list.scrollTop = bottom - list.clientHeight;
+		}
+	}, []);
+
+	const moveTo = useCallback(
+		(index: number) => {
+			const next = Math.max(0, Math.min(options.length - 1, index));
+			setActiveIndex(next);
+			revealOption(next);
+		},
+		[options.length, revealOption],
+	);
+
+	// the list stands at the end of the page, so the browser can't know what follows the field.
+	const leaveTo = useCallback(
+		(step: 1 | -1) => {
+			const trigger = triggerRef.current;
+			closeDropdown(false);
+			if (!trigger) return;
+			const page = trigger.closest('dialog') ?? document.body;
+			const controls = [
+				...page.querySelectorAll<HTMLElement>(
+					'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]',
+				),
+			].filter(
+				(item) => item.tabIndex >= 0 && item.getClientRects().length > 0 && !item.closest('[inert]'),
+			);
+			const at = controls.indexOf(trigger);
+			controls[(at + step + controls.length) % controls.length]?.focus();
+		},
+		[closeDropdown],
+	);
 
 	const selectLanguage = useCallback(
 		async (newLang: string) => {
@@ -184,14 +226,17 @@ export default function LanguageSelector({
 		computePosition();
 		const raf = requestAnimationFrame(() => {
 			computePosition();
+			revealOption(activeIndexRef.current);
 			listRef.current?.focus({ preventScroll: true });
 		});
 		return () => cancelAnimationFrame(raf);
-	}, [isOpen, computePosition]);
+	}, [isOpen, computePosition, revealOption]);
 
 	useEffect(() => {
 		if (!isOpen) return;
-		const onReposition = (): void => {
+		const onReposition = (event: Event): void => {
+			// the list scrolls inside itself, and stays where it is.
+			if (event.target === listRef.current) return;
 			computePosition();
 		};
 		const onPointerDown = (event: PointerEvent): void => {
@@ -241,14 +286,6 @@ export default function LanguageSelector({
 		};
 	}, [isOpen, id, computePosition, closeDropdown]);
 
-	useEffect(() => {
-		if (!isOpen || !listRef.current) return;
-		const activeEl = listRef.current.children[activeIndex] as
-			| HTMLElement
-			| undefined;
-		activeEl?.scrollIntoView?.({ block: 'nearest' });
-	}, [isOpen, activeIndex]);
-
 	const handleTriggerClick = (
 		event: React.MouseEvent<HTMLButtonElement>,
 	): void => {
@@ -283,19 +320,19 @@ export default function LanguageSelector({
 		switch (event.key) {
 			case 'ArrowDown':
 				event.preventDefault();
-				setActiveIndex((idx) => Math.min(options.length - 1, idx + 1));
+				moveTo(activeIndex + 1);
 				break;
 			case 'ArrowUp':
 				event.preventDefault();
-				setActiveIndex((idx) => Math.max(0, idx - 1));
+				moveTo(activeIndex - 1);
 				break;
 			case 'Home':
 				event.preventDefault();
-				setActiveIndex(0);
+				moveTo(0);
 				break;
 			case 'End':
 				event.preventDefault();
-				setActiveIndex(Math.max(0, options.length - 1));
+				moveTo(options.length - 1);
 				break;
 			case 'Enter':
 			case ' ':
@@ -305,7 +342,8 @@ export default function LanguageSelector({
 				}
 				break;
 			case 'Tab':
-				closeDropdown(false);
+				event.preventDefault();
+				leaveTo(event.shiftKey ? -1 : 1);
 				break;
 			default:
 				if (
@@ -315,7 +353,7 @@ export default function LanguageSelector({
 					!event.altKey
 				) {
 					const idx = findTypeAheadIndex(event.key);
-					if (idx >= 0) setActiveIndex(idx);
+					if (idx >= 0) moveTo(idx);
 				}
 				break;
 		}
@@ -386,7 +424,11 @@ export default function LanguageSelector({
 									data-value={option.code}
 									className={`dk-dropdown__option${isActive ? ' is-active' : ''}`}
 									onMouseDown={(event) => event.preventDefault()}
-									onPointerMove={() => {
+									onPointerMove={(event) => {
+										// the browser also reports a pointer that rests while the list scrolls under it.
+										const at = `${event.clientX},${event.clientY}`;
+										if (at === pointerRef.current) return;
+										pointerRef.current = at;
 										if (activeIndex !== index) setActiveIndex(index);
 									}}
 									onClick={() => {

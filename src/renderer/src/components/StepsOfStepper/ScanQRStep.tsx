@@ -7,17 +7,24 @@ import { useTranslation } from 'react-i18next';
 import config from '../../../../common/config';
 import { IpcEvents } from '../../../../common/IpcEvents.enum';
 import Logo192 from '../../assets/logo192.png';
+import PlanLadder from '@renderer/components/Plans/PlanLadder';
 import Icon from '@renderer/ui/Icon';
+import { setDefaultSource, useDefaultSource } from '@renderer/ui/sharingHistory';
 import { showToast } from '@renderer/ui/toastStore';
 
 const { hostname } = config;
 
 interface ScanQRStepProps {
 	onOpenConnectedDevices?: () => void;
+	onOpenNetworking?: () => void;
 }
 
-const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
+const ScanQRStep: React.FC<ScanQRStepProps> = ({
+	onOpenConnectedDevices,
+	onOpenNetworking,
+}) => {
 	const { t } = useTranslation();
+	const defaultSource = useDefaultSource();
 	const [clientViewerPort, setClientViewerPort] = useState('80');
 	const [isViewerSlotAvailable, setIsViewerSlotAvailable] = useState(true);
 	const [roomID, setRoomID] = useState('');
@@ -154,84 +161,21 @@ const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 		setTimeout(() => setCopied(false), 2000);
 	};
 
-	const handleGetPro = (): void => {
-		void window.electron.ipcRenderer.invoke(
-			IpcEvents.OpenExternalLink,
-			'https://deskreen.com/download',
-		);
-	};
-
 	if (!isViewerSlotAvailable) {
 		return (
-			<div className="dk-card ce-limit-card">
-				<span className="edition-tile" aria-hidden="true">
-					<Icon name="devices" size={22} />
-				</span>
-				<h2
-					style={{
-						fontSize: 'calc(20px * var(--text-scale, 1))',
-						fontWeight: 700,
-						color: 'var(--text-strong)',
-					}}
-				>
-					{t('one-viewing-client-is-connected-already')}
-				</h2>
-				<p
-					style={{
-						fontSize: 'var(--fs-small)',
-						color: 'var(--text-2)',
-						maxWidth: '46ch',
-						lineHeight: 1.5,
-					}}
-				>
-					{t('deskreen-ce-allows-only-one-client-at-same-time')}
-				</p>
-
-				<div
-					style={{
-						display: 'flex',
-						flexDirection: 'column',
-						alignItems: 'center',
-						gap: '6px',
-						width: '100%',
-						maxWidth: '320px',
-					}}
-				>
-					<div
-						style={{
-							display: 'flex',
-							justifyContent: 'space-between',
-							width: '100%',
-							fontSize: 'var(--fs-caption)',
-							color: 'var(--text-2)',
-						}}
-					>
-						<span>{t('viewing-client-connected-label')}</span>
-						<strong style={{ fontFamily: 'var(--font-num)' }}>1 / 1</strong>
-					</div>
-					<div className="ce-meter" aria-label="1 of 1">
-						<div className="ce-meter__fill is-full" style={{ width: '100%' }} />
-					</div>
-				</div>
-
-				<div className="ce-limit-actions">
-					<button
-						type="button"
-						className="dk-button edition-get"
-						data-plan="pro"
-						onClick={handleGetPro}
-					>
-						<Icon name="crown" size={18} />
-						<span>{t('ce-get-pro')}</span>
-					</button>
-					<span className="ce-limit-hint">
-						{t('this-will-be-available-only-in-pro-version')}
+			<div className="ce-limit">
+				<div className="dk-card ce-home__status">
+					<span className="edition-tile" aria-hidden="true">
+						<Icon name="broadcast" size={20} />
 					</span>
+					<div className="ce-home__status-text">
+						<b>{t('one-viewing-client-is-connected-already')}</b>
+						<span>{t('deskreen-ce-allows-only-one-client-at-same-time')}</span>
+					</div>
 					{onOpenConnectedDevices ? (
 						<button
 							type="button"
 							className="dk-button dk-button--secondary"
-							style={{ marginTop: '6px' }}
 							onClick={onOpenConnectedDevices}
 						>
 							<Icon name="devices" size={18} />
@@ -239,6 +183,7 @@ const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 						</button>
 					) : null}
 				</div>
+				<PlanLadder />
 			</div>
 		);
 	}
@@ -246,7 +191,7 @@ const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 	return (
 		<>
 			<div className="ce-two-col">
-				<div className="dk-card ce-qr-card">
+				<div className="dk-card ce-qr-card" data-coach="qr">
 					<div className="ce-qr-wrap">
 						{isQrInteractive ? (
 							<button
@@ -321,6 +266,11 @@ const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 								'make-sure-your-computer-and-screen-viewing-device-are-connected-to-same-wi-fi',
 							)}
 						</span>
+						{onOpenNetworking ? (
+							<button type="button" className="ce-link" onClick={onOpenNetworking}>
+								{t('networking')}
+							</button>
+						) : null}
 					</div>
 				</div>
 
@@ -370,6 +320,24 @@ const ScanQRStep: React.FC<ScanQRStepProps> = ({ onOpenConnectedDevices }) => {
 							</div>
 						</li>
 					</ol>
+
+					{defaultSource ? (
+						<div className="ce-default-source">
+							<Icon name="device-desktop" size={20} />
+							<span>
+								<b>{t('shell-default-source')}</b>
+								<span translate="no">{defaultSource.name}</span>
+							</span>
+							<button
+								type="button"
+								className="dk-button dk-button--secondary dk-button--sm"
+								onClick={() => setDefaultSource(null)}
+							>
+								<Icon name="trash" size={15} />
+								<span>{t('shell-remove-default')}</span>
+							</button>
+						</div>
+					) : null}
 
 					<p className="edition-note">
 						{t('deskreen-ce-allows-only-one-client-at-same-time')}

@@ -1,6 +1,15 @@
 import type React from 'react';
 import { useTranslation } from 'react-i18next';
-import Icon from '@renderer/ui/Icon';
+import { PlanBadge } from '@renderer/components/Plans/PlanButton';
+import {
+	FirstVisit,
+	GettingStarted,
+	RecentDevices,
+} from '@renderer/components/HomeCards';
+import PlanExplorer from '@renderer/components/Plans/PlanExplorer';
+import PlanLadder from '@renderer/components/Plans/PlanLadder';
+import Icon, { type IconName } from '@renderer/ui/Icon';
+import { useDoneTutorials, useFirstSteps } from '@renderer/ui/sharingHistory';
 import type { Device } from '../../../common/Device';
 
 interface WelcomeViewProps {
@@ -9,6 +18,9 @@ interface WelcomeViewProps {
 	onOpenConnectedDevices: () => void;
 	onOpenPresentationPreview: () => void;
 	onOpenVirtualDisplaysPreview: () => void;
+	onOpenTutorial: (id: string) => void;
+	/** the real page with hints that follow the person */
+	onStartFirstShare: () => void;
 }
 
 const WelcomeView: React.FC<WelcomeViewProps> = ({
@@ -17,102 +29,142 @@ const WelcomeView: React.FC<WelcomeViewProps> = ({
 	onOpenConnectedDevices,
 	onOpenPresentationPreview,
 	onOpenVirtualDisplaysPreview,
+	onOpenTutorial,
+	onStartFirstShare,
 }) => {
 	const { t } = useTranslation();
 	const activeDevice = connectedDevices[0];
+	const { hasSharedScreen, isHidden } = useFirstSteps();
+	const isFirstVisit =
+		useDoneTutorials().length === 0 &&
+		!hasSharedScreen &&
+		!isHidden &&
+		!activeDevice;
+
+	const ways: {
+		icon: IconName;
+		plan?: 'pro' | 'teams';
+		title: string;
+		text: string;
+		onOpen: () => void;
+	}[] = [
+		{
+			icon: 'shield-check',
+			title: t('ce-nav-trusted-devices'),
+			text: t('ce-trusted-devices-desc'),
+			onOpen: onOpenTrustedDevices,
+		},
+		{
+			icon: 'device-desktop-plus',
+			plan: 'pro',
+			title: t('ce-nav-virtual-displays'),
+			text: t('ce-virtual-displays-card-desc'),
+			onOpen: onOpenVirtualDisplaysPreview,
+		},
+		{
+			icon: 'presentation',
+			plan: 'teams',
+			title: t('ce-nav-presentation'),
+			text: t('ce-presentation-card-desc'),
+			onOpen: onOpenPresentationPreview,
+		},
+	];
 
 	return (
 		<div className="ce-home">
-			<p className="ce-home__lead">{t('ce-welcome-lead')}</p>
-
-			{activeDevice ? (
-				<div className="dk-card ce-home__status">
-					<span className="edition-tile" aria-hidden="true">
-						<Icon name="broadcast" size={20} />
-					</span>
-					<div className="ce-home__status-text">
-						<b>{t('one-viewing-client-is-connected-already')}</b>
-						<span>
-							{`${activeDevice.deviceType || activeDevice.deviceBrowser} · ${activeDevice.deviceIP}`}
+			{isFirstVisit ? (
+				<FirstVisit onPlay={onOpenTutorial} />
+			) : (
+				<section className="dk-card ce-home__hero">
+					<div className="ce-home__hero-text">
+						<h2>
+							{activeDevice
+								? t('one-viewing-client-is-connected-already')
+								: t('ce-home-title')}
+						</h2>
+						<p>
+							{activeDevice
+								? `${activeDevice.deviceType || activeDevice.deviceBrowser} · ${activeDevice.deviceIP}`
+								: t('ce-welcome-lead')}
+						</p>
+						{activeDevice ? (
+							<button
+								type="button"
+								className="dk-button dk-button--primary dk-button--lg"
+								onClick={onOpenConnectedDevices}
+							>
+								<Icon name="devices" size={18} />
+								<span>{t('ce-manage-connected-device')}</span>
+							</button>
+						) : (
+							<button
+								type="button"
+								id="home-share-button"
+								className="dk-button dk-button--primary dk-button--lg"
+								onClick={onOpenTrustedDevices}
+							>
+								<Icon name="qrcode" size={18} />
+								<span>{t('connect-new-device')}</span>
+							</button>
+						)}
+					</div>
+					<div className="ce-home__scene" aria-hidden="true">
+						<span className="ce-home__computer">
+							<i />
+						</span>
+						<span className="ce-home__air">
+							<i />
+							<i />
+							<i />
+						</span>
+						<span className="ce-home__tablet">
+							<i />
 						</span>
 					</div>
-					<button
-						type="button"
-						className="dk-button dk-button--secondary dk-button--sm"
-						onClick={onOpenConnectedDevices}
-					>
-						<Icon name="devices" size={16} />
-						<span>{t('connected-devices')}</span>
-					</button>
-				</div>
-			) : null}
+				</section>
+			)}
+
+			{activeDevice || isFirstVisit ? null : (
+				<GettingStarted
+					onShowMe={onOpenTutorial}
+					onDoItNow={onStartFirstShare}
+				/>
+			)}
+
+			{activeDevice ? <PlanLadder /> : <PlanExplorer />}
 
 			<div className="ce-home__ways">
-				<article className="dk-card ce-home__way">
-					<div className="ce-home__way-top">
-						<span className="edition-tile" aria-hidden="true">
-							<Icon name="shield-check" size={20} />
-						</span>
-						<span className="ce-home__way-meta">{t('ce-included-in-ce')}</span>
-					</div>
-					<h2>{t('ce-nav-trusted-devices')}</h2>
-					<p>{t('ce-trusted-devices-desc')}</p>
+				{ways.map(({ icon, plan, title, text, onOpen }) => (
 					<button
+						key={title}
 						type="button"
-						className="dk-button dk-button--primary"
-						onClick={onOpenTrustedDevices}
+						className="dk-card ce-home__way"
+						data-plan={plan}
+						onClick={onOpen}
 					>
-						<Icon name="qrcode" size={18} />
-						<span>{t('ce-open-trusted-devices')}</span>
+						<span className="ce-home__way-top">
+							<span className="edition-tile" data-plan={plan} aria-hidden="true">
+								<Icon name={icon} size={18} />
+							</span>
+							<b>{title}</b>
+							{plan ? (
+								<PlanBadge plan={plan} />
+							) : (
+								<span className="ce-home__way-meta">
+									{t('edition-free')}
+								</span>
+							)}
+						</span>
+						<span className="ce-home__way-text">{text}</span>
+						<span className="ce-home__way-go">
+							<span>{plan ? t('learn-more') : t('ce-open')}</span>
+							<Icon name="chevron-right" size={16} />
+						</span>
 					</button>
-				</article>
-
-				<article className="dk-card ce-home__way" data-plan="teams">
-					<div className="ce-home__way-top">
-						<span
-							className="edition-tile"
-							data-plan="teams"
-							aria-hidden="true"
-						>
-							<Icon name="presentation" size={20} />
-						</span>
-						<span className="edition-badge" data-plan="teams">
-							Teams
-						</span>
-					</div>
-					<h2>{t('ce-nav-presentation')}</h2>
-					<p>{t('ce-presentation-card-desc')}</p>
-					<button
-						type="button"
-						className="dk-button dk-button--secondary"
-						onClick={onOpenPresentationPreview}
-					>
-						<span>{t('learn-more')}</span>
-						<Icon name="chevron-right" size={16} />
-					</button>
-				</article>
-
-				<article className="dk-card ce-home__way" data-plan="pro">
-					<div className="ce-home__way-top">
-						<span className="edition-tile" data-plan="pro" aria-hidden="true">
-							<Icon name="device-desktop-plus" size={20} />
-						</span>
-						<span className="edition-badge" data-plan="pro">
-							Pro
-						</span>
-					</div>
-					<h2>{t('ce-nav-virtual-displays')}</h2>
-					<p>{t('ce-virtual-displays-card-desc')}</p>
-					<button
-						type="button"
-						className="dk-button dk-button--secondary"
-						onClick={onOpenVirtualDisplaysPreview}
-					>
-						<span>{t('learn-more')}</span>
-						<Icon name="chevron-right" size={16} />
-					</button>
-				</article>
+				))}
 			</div>
+
+			<RecentDevices onManage={onOpenConnectedDevices} />
 		</div>
 	);
 };

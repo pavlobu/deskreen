@@ -117,6 +117,23 @@ class DeskreenSignalingServer {
 		this.app = new Koa();
 		const router = new Router();
 
+		// an installed viewer asks who is here before it opens a link to this computer. other devices may read the answer.
+		router.get('/__deskreen/hello', (ctx) => {
+			const { challenge, trust } = ctx.query;
+			if (typeof challenge !== 'string' || !/^[\w-]{43}$/.test(challenge)) {
+				ctx.status = 400;
+				return;
+			}
+			const proof = crypto
+				.createHash('sha512')
+				.update(`deskreen-hello-v1${challenge}`)
+				.digest()
+				.subarray(0, 32)
+				.toString('base64');
+			ctx.set('Cache-Control', 'no-store');
+			ctx.body = { app: 'deskreen', proof, ...(trust && { trusted: false }) };
+		});
+
 		this.app.use(cors());
 		this.app.use(router.routes());
 

@@ -10,16 +10,33 @@ import AllowConnectionForDeviceAlert from '@renderer/components/AllowConnectionF
 import FirstStartDialog from '@renderer/components/FirstStartDialog';
 import NoWifiDialog from '@renderer/components/NoWifiDialog';
 import HelpSupportDialog from '@renderer/components/HelpSupportDialog';
+import { NoteList } from '@renderer/components/NoteList';
+import { PlanBadge } from '@renderer/components/Plans/PlanButton';
+import StopDialog from '@renderer/components/StopDialog';
 import UpdateCard from '@renderer/components/UpdateCard';
 import WelcomeView from '@renderer/views/WelcomeView';
 import ConnectedDevicesView from '@renderer/views/ConnectedDevicesView';
 import EditionPreviewView from '@renderer/views/EditionPreviewView';
+import NotificationsView from '@renderer/views/NotificationsView';
 import SettingsView, { type SettingsTab } from '@renderer/views/SettingsView';
+import TutorialsView, {
+	type TutorialRequest,
+} from '@renderer/views/TutorialsView';
+import Coach from '@renderer/tutorials/Coach';
+import type { CoachId, CoachStep } from '@renderer/tutorials/coach';
 import { BrandIcon, BrandWordmark } from '@renderer/ui/BrandLogo';
-import Icon from '@renderer/ui/Icon';
+import Icon, { type IconName } from '@renderer/ui/Icon';
+import { addNote, answerNote, readAllNotes, useNotes } from '@renderer/ui/notes';
+import { openPlan, PLAN_ICONS } from '@renderer/ui/plans';
+import {
+	getDefaultSource,
+	getDeviceName,
+	rememberSharing,
+} from '@renderer/ui/sharingHistory';
 import Toasts from '@renderer/ui/Toasts';
 import { showToast } from '@renderer/ui/toastStore';
 import { IpcEvents } from '../../../common/IpcEvents.enum';
+import { isLegacyBrowser } from '../../../shared/legacyBrowser';
 import { useScreenRecordingPermission } from '@renderer/hooks/useScreenRecordingPermission';
 import { getShuffledArrayOfHello } from '@renderer/configs/i18next.config.client';
 
@@ -29,15 +46,27 @@ type AppPage =
 	| 'connected-devices'
 	| 'presentation'
 	| 'virtual-displays'
+	| 'notifications'
+	| 'tutorials'
 	| 'settings';
 
-interface ActivityItem {
-	id: number;
-	title: string;
-	body: string;
-	time: string;
-}
+const SIDEBAR_OFFERS = ['pro', 'teams'] as const;
+const OFFER_TAGS = { pro: 'edition-upgrade', teams: 'edition-for-groups' };
+const NOTES_IN_POPOVER = 3;
 
+const SETTINGS_PAGES: { tab: SettingsTab; icon: IconName; title: string }[] = [
+	{ tab: 'appearance', icon: 'palette', title: 'ce-nav-appearance' },
+	{ tab: 'video', icon: 'video', title: 'shell-video-quality' },
+	{
+		tab: 'displays',
+		icon: 'device-desktop-plus',
+		title: 'ce-nav-virtual-displays',
+	},
+	{ tab: 'notifications', icon: 'bell', title: 'ce-notifications' },
+	{ tab: 'networking', icon: 'network', title: 'networking' },
+	{ tab: 'cursor', icon: 'pointer', title: 'desktop-cursor-highlight' },
+	{ tab: 'permissions', icon: 'key', title: 'desktop-permissions' },
+];
 const DISMISSED_OFFERS_KEY = 'deskreen_ce_dismissed_offers';
 const SIDEBAR_COLLAPSED_KEY = 'deskreen_ce_sidebar_collapsed';
 
@@ -68,14 +97,32 @@ function formatDuration(seconds: number): string {
 	return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+/** Takes the screen that was kept for new devices, if it is still there. */
+async function chooseDefaultSource(): Promise<boolean> {
+	const source = getDefaultSource();
+	if (!source) return false;
+	try {
+		const { ipcRenderer } = window.electron;
+		const ids: unknown = await ipcRenderer.invoke(
+			IpcEvents.GetDesktopSharingSourceIds,
+			{ isEntireScreenToShareChosen: true },
+		);
+		if (!Array.isArray(ids) || !ids.includes(source.id)) return false;
+		await ipcRenderer.invoke(IpcEvents.SetDesktopCapturerSourceId, source.id);
+		return true;
+	} catch (err) {
+		console.error('Failed to choose the default source:', err);
+		return false;
+	}
+}
+
 export default function HomePage(): React.ReactElement {
 	const { t } = useTranslation();
 	const hasScreenPermission = useScreenRecordingPermission();
 
-	const [page, setPage] = useState<AppPage>('trusted-devices');
-	const [lastAppPage, setLastAppPage] = useState<Exclude<AppPage, 'settings'>>(
-		'trusted-devices',
-	);
+	const [page, setPage] = useState<AppPage>('welcome');
+	const [lastAppPage, setLastAppPage] =
+		useState<Exclude<AppPage, 'settings'>>('welcome');
 	const [settingsTab, setSettingsTab] = useState<SettingsTab>('general');
 	const [collapsed, setCollapsed] = useState<boolean>(readSidebarCollapsed);
 	const [isNarrow, setIsNarrow] = useState<boolean>(
@@ -97,6 +144,7 @@ export default function HomePage(): React.ReactElement {
 	const [shareSeconds, setShareSeconds] = useState(0);
 	const [isNoWiFiError, setIsNoWiFiError] = useState(false);
 	const [isFirstStartOpen, setIsFirstStartOpen] = useState(false);
+	const [isFirstStart, setIsFirstStart] = useState(false);
 	const [helloWord, setHelloWord] = useState('Hello');
 	const [isHelpOpen, setIsHelpOpen] = useState(false);
 	const [dialogs, setDialogs] = useState<HTMLDialogElement[]>([]);
@@ -107,22 +155,16 @@ export default function HomePage(): React.ReactElement {
 	const [latestVersion, setLatestVersion] = useState('');
 	const [currentVersion, setCurrentVersion] = useState('');
 	const [isBellOpen, setIsBellOpen] = useState(false);
-	const [activities, setActivities] = useState<ActivityItem[]>([]);
+	const notes = useNotes();
+	const unreadNotes = notes.filter((note) => !note.isRead).length;
 	const bellWrapRef = useRef<HTMLDivElement | null>(null);
 
-	const pushActivity = useCallback((title: string, body: string): void => {
-		const now = new Date();
-		const time = now.toLocaleTimeString([], {
-			hour: '2-digit',
-			minute: '2-digit',
-		});
-		setActivities((prev) =>
-			[{ id: Date.now() + Math.random(), title, body, time }, ...prev].slice(
-				0,
-				6,
-			),
-		);
-	}, []);
+	// Trusted Devices on and off, and the two questions before a device loses the picture
+	const [isTrustedOn, setIsTrustedOn] = useState(true);
+	const [question, setQuestion] = useState<'stop' | 'quit' | null>(null);
+	const [tutorial, setTutorial] = useState<TutorialRequest | null>(null);
+	const [coach, setCoach] = useState<CoachId | null>(null);
+	const [isSourceSkipped, setIsSourceSkipped] = useState(false);
 
 	// Responsive narrow check across resizes, fullscreen transitions, and zoom changes
 	useEffect(() => {
@@ -195,6 +237,7 @@ export default function HomePage(): React.ReactElement {
 				);
 				if (cancelled) return;
 				setIsFirstStartOpen(Boolean(isFirst));
+				setIsFirstStart(Boolean(isFirst));
 				if (!isFirst) return;
 				const helloWords = getShuffledArrayOfHello();
 				let pos = 0;
@@ -255,6 +298,58 @@ export default function HomePage(): React.ReactElement {
 		};
 	}, []);
 
+	// Keep a line for every device that comes and goes
+	const knownDevices = useRef<Device[] | null>(null);
+	useEffect(() => {
+		const before = knownDevices.current;
+		knownDevices.current = connectedDevices;
+		if (before === null) return;
+		connectedDevices
+			.filter(({ id }) => !before.some((device) => device.id === id))
+			.forEach((device) => {
+				addNote('connected', getDeviceName(device));
+				void window.electron.ipcRenderer
+					.invoke(
+						IpcEvents.GetDesktopCapturerSourceIdBySharingSessionId,
+						device.sharingSessionID,
+					)
+					.catch(() => undefined)
+					.then((sourceId) => rememberSharing(device, sourceId));
+			});
+		before
+			.filter(({ id }) => !connectedDevices.some((device) => device.id === id))
+			.forEach((device) => addNote('disconnected', getDeviceName(device)));
+	}, [connectedDevices]);
+
+	// A new address means that every open link has stopped working
+	useEffect(() => {
+		let known = '';
+		const interval = setInterval(() => {
+			window.electron.ipcRenderer
+				.invoke('get-local-lan-ip')
+				.then((ip) => {
+					if (typeof ip !== 'string' || ip === '') return;
+					if (known !== '' && known !== ip) addNote('address', ip);
+					known = ip;
+				})
+				.catch((err) => console.error('Failed to read the address:', err));
+		}, 5000);
+		return () => clearInterval(interval);
+	}, []);
+
+	useEffect(() => {
+		const { ipcRenderer } = window.electron;
+		ipcRenderer
+			.invoke(IpcEvents.GetIsTrustedDevicesOn)
+			.then((isOn) => setIsTrustedOn(isOn !== false))
+			.catch((err) => console.error('Failed to read Trusted Devices:', err));
+		const ask = (): void => setQuestion('quit');
+		ipcRenderer.on(IpcEvents.AskBeforeQuit, ask);
+		return () => {
+			ipcRenderer.removeListener(IpcEvents.AskBeforeQuit, ask);
+		};
+	}, []);
+
 	// Live elapsed sharing timer when a device is connected
 	const isSharingLive = connectedDevices.length > 0;
 	useEffect(() => {
@@ -268,18 +363,28 @@ export default function HomePage(): React.ReactElement {
 		return () => clearInterval(timer);
 	}, [isSharingLive]);
 
-	// Initialize waiting sharing session & listen for incoming device connections globally
+	// Initialize waiting sharing session
 	useEffect(() => {
 		void window.electron.ipcRenderer.invoke(
 			IpcEvents.CreateWaitingForConnectionSharingSession,
 		);
+	}, []);
 
+	// Listen for incoming device connections globally
+	useEffect(() => {
 		const handlePendingConnectionDevice = (
 			_: unknown,
 			device: Device,
 		): void => {
 			setPendingConnectionDevice(device);
 			setIsAllowDeviceAlertOpen(true);
+			addNote('asked', getDeviceName(device));
+			if (isLegacyBrowser(device.deviceBrowser, device.deviceOS)) {
+				addNote(
+					'old-device',
+					`${device.deviceBrowser.trim()} (${device.deviceIP})`,
+				);
+			}
 		};
 
 		window.electron.ipcRenderer.on(
@@ -329,6 +434,7 @@ export default function HomePage(): React.ReactElement {
 			setPendingConnectionDevice(null);
 			setIsUserAllowedConnection(false);
 			setIsAllowDeviceAlertOpen(false);
+			setIsSourceSkipped(false);
 
 			await window.electron.ipcRenderer.invoke(
 				IpcEvents.ResetWaitingForConnectionSharingSession,
@@ -341,25 +447,51 @@ export default function HomePage(): React.ReactElement {
 	const handleFixReset = useCallback((): void => {
 		void handleResetWithSharingSessionRestart().then(() => {
 			showToast(t('ce-session-reset-toast'), 'info', 3500);
-			pushActivity(t('fix-reset'), t('ce-session-reset-toast'));
+			addNote('reset');
 		});
-	}, [handleResetWithSharingSessionRestart, pushActivity, t]);
+	}, [handleResetWithSharingSessionRestart, t]);
+
+	const switchTrusted = useCallback(async (isOn: boolean): Promise<void> => {
+		setQuestion(null);
+		setIsTrustedOn(isOn);
+		setActiveStep(0);
+		setPendingConnectionDevice(null);
+		setIsUserAllowedConnection(false);
+		setIsAllowDeviceAlertOpen(false);
+		await window.electron.ipcRenderer.invoke(
+			IpcEvents.SetIsTrustedDevicesOn,
+			isOn,
+		);
+		if (!isOn) setConnectedDevices([]);
+	}, []);
 
 	const handleCancelAlert = useCallback(async (): Promise<void> => {
 		setIsAllowDeviceAlertOpen(false);
+		answerNote('declined');
 		await handleResetWithSharingSessionRestart();
 	}, [handleResetWithSharingSessionRestart]);
 
 	const handleConfirmAlert = useCallback(async (): Promise<void> => {
 		setIsAllowDeviceAlertOpen(false);
+		answerNote('allowed');
 		setIsUserAllowedConnection(true);
-		setActiveStep(1);
+		const hasDefault = await chooseDefaultSource();
+		setIsSourceSkipped(hasDefault);
+		setActiveStep(hasDefault ? 2 : 1);
 		setPage('trusted-devices');
 		setLastAppPage('trusted-devices');
 		await window.electron.ipcRenderer.invoke(
 			IpcEvents.SetDeviceConnectedStatus,
 		);
 	}, []);
+
+	const answerQuestion = (): void => {
+		if (question === 'quit') {
+			void window.electron.ipcRenderer.invoke(IpcEvents.QuitApp);
+		} else {
+			void switchTrusted(false);
+		}
+	};
 
 	const navigateToAppPage = useCallback(
 		(target: Exclude<AppPage, 'settings'>): void => {
@@ -373,6 +505,22 @@ export default function HomePage(): React.ReactElement {
 		setSettingsTab(tab);
 		setPage('settings');
 	}, []);
+
+	const startFirstShare = useCallback((): void => {
+		navigateToAppPage('trusted-devices');
+		setCoach('first-share');
+	}, [navigateToAppPage]);
+
+	const showCoachStep = useCallback(
+		({ opensTutorials }: CoachStep): void => {
+			if (!opensTutorials) return;
+			setTutorial(null);
+			navigateToAppPage('tutorials');
+		},
+		[navigateToAppPage],
+	);
+
+	const closeCoach = useCallback((): void => setCoach(null), []);
 
 	const toggleCollapsed = useCallback((): void => {
 		setCollapsed((prev) => {
@@ -410,15 +558,20 @@ export default function HomePage(): React.ReactElement {
 	const inSettings = page === 'settings';
 
 	const pageTitle = (() => {
-		if (page === 'welcome') return t('ce-welcome-title');
+		if (page === 'welcome') {
+			return isFirstStart ? t('ce-welcome-title') : t('ce-welcome-back');
+		}
 		if (page === 'trusted-devices') return t('ce-nav-trusted-devices');
 		if (page === 'connected-devices') return t('connected-devices');
 		if (page === 'presentation') return t('ce-nav-presentation');
 		if (page === 'virtual-displays') return t('ce-nav-virtual-displays');
+		if (page === 'notifications') return t('ce-notifications');
+		if (page === 'tutorials') return t('onboarding-tutorials');
 		if (settingsTab === 'general') return t('general');
 		if (settingsTab === 'plans') return t('ce-nav-plans');
-		if (settingsTab === 'appearance') return t('ce-nav-appearance');
-		return t('about');
+		return t(
+			SETTINGS_PAGES.find(({ tab }) => tab === settingsTab)?.title ?? 'about',
+		);
 	})();
 
 	const openDevices = (): void => {
@@ -447,26 +600,46 @@ export default function HomePage(): React.ReactElement {
 				</button>
 			) : null}
 
+			{!dialog && page === 'trusted-devices' && isTrustedOn ? (
+				<button
+					type="button"
+					className="dk-button dk-button--danger ce-stop-trusted"
+					title={t('shell-trusted-stop')}
+					onClick={() => {
+						if (isSharingLive) setQuestion('stop');
+						else void switchTrusted(false);
+					}}
+				>
+					<Icon name="square" size={16} />
+					<span>{t('shell-trusted-stop')}</span>
+					{isSharingLive ? (
+						<em className="dk-num">{formatDuration(shareSeconds)}</em>
+					) : null}
+				</button>
+			) : null}
+
 			<button
 				id="top-panel-connected-devices-list-button"
 				type="button"
+				data-coach="header-devices"
 				className={`dk-header-button${page === 'connected-devices' || devicesOverPrompt ? ' is-open' : ''}`}
 				aria-label={t('connected-devices')}
 				title={t('connected-devices')}
 				onClick={openDevices}
 			>
 				<Icon name="devices" size={20} />
-				{connectedDevices.length > 0 ? (
-					<span className="dk-count dk-count--info">
-						{connectedDevices.length}
-					</span>
-				) : null}
+				<span
+					className={`dk-count${connectedDevices.length > 0 ? ' dk-count--info' : ' ce-count--none'}`}
+				>
+					{connectedDevices.length}
+				</span>
 			</button>
 
 			<div className="ce-bell-wrap" ref={bellWrapRef}>
 				<button
 					id="top-panel-notifications-button"
 					type="button"
+					data-coach="header-notifications"
 					className={`dk-header-button${isBellOpen ? ' is-open' : ''}`}
 					aria-label={t('ce-notifications')}
 					aria-expanded={isBellOpen}
@@ -479,10 +652,8 @@ export default function HomePage(): React.ReactElement {
 						<span className="ce-update-badge" aria-hidden="true">
 							<Icon name="arrow-up" size={11} />
 						</span>
-					) : activities.length > 0 ? (
-						<span className="dk-count dk-count--pri">
-							{activities.length}
-						</span>
+					) : unreadNotes > 0 ? (
+						<span className="dk-count dk-count--pri">{unreadNotes}</span>
 					) : null}
 				</button>
 
@@ -499,13 +670,13 @@ export default function HomePage(): React.ReactElement {
 							<strong style={{ fontSize: 'var(--fs-body)' }}>
 								{t('ce-notifications')}
 							</strong>
-							{activities.length > 0 ? (
+							{unreadNotes > 0 ? (
 								<button
 									type="button"
 									className="dk-button dk-button--tertiary dk-button--xs"
-									onClick={() => setActivities([])}
+									onClick={readAllNotes}
 								>
-									{t('ce-clear')}
+									{t('notes-mark-all')}
 								</button>
 							) : null}
 						</div>
@@ -518,50 +689,25 @@ export default function HomePage(): React.ReactElement {
 							/>
 						) : null}
 
-						{activities.length > 0 ? (
-							<div className="dk-list">
-								{activities.map((item) => (
-									<div
-										key={item.id}
-										style={{
-											display: 'flex',
-											flexDirection: 'column',
-											gap: '2px',
-											padding: '8px 10px',
-											borderRadius: 'var(--radius-10)',
-											background: 'var(--surface)',
-											border: '1px solid var(--border)',
-										}}
-									>
-										<div
-											style={{
-												display: 'flex',
-												justifyContent: 'space-between',
-												gap: '8px',
-												fontSize: 'var(--fs-small)',
-											}}
-										>
-											<b>{item.title}</b>
-											<span
-												style={{
-													fontSize: 'var(--fs-micro)',
-													color: 'var(--text-3)',
-												}}
-											>
-												{item.time}
-											</span>
-										</div>
-										<span
-											style={{
-												fontSize: 'var(--fs-caption)',
-												color: 'var(--text-2)',
-											}}
-										>
-											{item.body}
-										</span>
-									</div>
-								))}
-							</div>
+						{notes.length > 0 ? (
+							<>
+								<NoteList notes={notes.slice(0, NOTES_IN_POPOVER)} />
+								<button
+									type="button"
+									className="dk-button dk-button--secondary dk-button--sm"
+									onClick={() => {
+										setIsBellOpen(false);
+										dialog?.dispatchEvent(
+											new Event('cancel', { cancelable: true }),
+										);
+										if (!dialog || dialog.dataset.dismissible) {
+											navigateToAppPage('notifications');
+										}
+									}}
+								>
+									{t('notes-view-all')}
+								</button>
+							</>
 						) : !hasUpdate ? (
 							<p
 								style={{
@@ -590,6 +736,7 @@ export default function HomePage(): React.ReactElement {
 					<button
 						type="button"
 						className="dk-brand-button ce-no-drag"
+						data-coach="nav-home"
 						onClick={() => navigateToAppPage('welcome')}
 						title="Deskreen Community Edition"
 					>
@@ -606,6 +753,7 @@ export default function HomePage(): React.ReactElement {
 						<button
 							type="button"
 							className="dk-icon-button ce-no-drag"
+							data-coach="nav-sidebar-toggle"
 							aria-label={
 								collapsed ? t('ce-expand-sidebar') : t('ce-collapse-sidebar')
 							}
@@ -636,6 +784,7 @@ export default function HomePage(): React.ReactElement {
 							type="button"
 							className={`dk-nav dk-nav--mode${page === 'presentation' ? ' is-current' : ''}`}
 							aria-current={page === 'presentation' ? 'page' : undefined}
+							data-coach="nav-presentation"
 							onClick={() => navigateToAppPage('presentation')}
 							title={t('ce-nav-presentation')}
 						>
@@ -643,15 +792,14 @@ export default function HomePage(): React.ReactElement {
 								<Icon name="presentation" size={20} />
 							</span>
 							<span className="dk-nav__label">{t('ce-nav-presentation')}</span>
-							<span className="edition-badge" data-plan="teams">
-								Teams
-							</span>
+							<PlanBadge plan="teams" />
 						</button>
 
 						<button
 							type="button"
 							className={`dk-nav dk-nav--mode${page === 'trusted-devices' ? ' is-current' : ''}`}
 							aria-current={page === 'trusted-devices' ? 'page' : undefined}
+							data-coach="nav-trusted"
 							onClick={() => navigateToAppPage('trusted-devices')}
 							title={t('ce-nav-trusted-devices')}
 						>
@@ -677,6 +825,7 @@ export default function HomePage(): React.ReactElement {
 							type="button"
 							className={`dk-nav${page === 'connected-devices' ? ' is-current' : ''}`}
 							aria-current={page === 'connected-devices' ? 'page' : undefined}
+							data-coach="nav-connected"
 							onClick={() => navigateToAppPage('connected-devices')}
 							title={t('connected-devices')}
 						>
@@ -684,15 +833,14 @@ export default function HomePage(): React.ReactElement {
 								<Icon name="devices" size={20} />
 							</span>
 							<span className="dk-nav__label">{t('connected-devices')}</span>
-							{connectedDevices.length > 0 ? (
-								<span className="dk-nav-count">{connectedDevices.length}</span>
-							) : null}
+							<span className="dk-nav-count">{connectedDevices.length}</span>
 						</button>
 
 						<button
 							type="button"
 							className={`dk-nav${page === 'virtual-displays' ? ' is-current' : ''}`}
 							aria-current={page === 'virtual-displays' ? 'page' : undefined}
+							data-coach="nav-displays"
 							onClick={() => navigateToAppPage('virtual-displays')}
 							title={t('ce-nav-virtual-displays')}
 						>
@@ -702,69 +850,40 @@ export default function HomePage(): React.ReactElement {
 							<span className="dk-nav__label">
 								{t('ce-nav-virtual-displays')}
 							</span>
-							<span className="edition-badge" data-plan="pro">
-								Pro
-							</span>
+							<PlanBadge plan="pro" />
 						</button>
 
-						<div style={{ flex: 1 }} />
-
-						{!dismissedOffers.pro || !dismissedOffers.teams ? (
+						{SIDEBAR_OFFERS.some((plan) => !dismissedOffers[plan]) ? (
 							<div className="edition-offers">
-								{!dismissedOffers.pro ? (
-									<div className="edition-offer">
-										<button
-											id="top-panel-donate-button"
-											type="button"
-											className="dk-upgrade dk-upgrade--pro"
-											title={t('get-deskreen-pro-tooltip')}
-											onClick={() =>
-												openExternal('https://deskreen.com/download')
-											}
-										>
-											<Icon name="crown" size={18} />
-											<span className="dk-upgrade__label">
-												{t('ce-get-pro')}
-											</span>
-											<em className="dk-upgrade__tag">Pro</em>
-										</button>
-										<button
-											type="button"
-											className="edition-offer__hide"
-											aria-label={t('close')}
-											onClick={() => dismissOffer('pro')}
-										>
-											<Icon name="x" size={12} />
-										</button>
-									</div>
-								) : null}
-
-								{!dismissedOffers.teams ? (
-									<div className="edition-offer">
-										<button
-											type="button"
-											className="dk-upgrade dk-upgrade--teams"
-											title={t('ce-get-teams')}
-											onClick={() =>
-												openExternal('https://deskreen.com/download')
-											}
-										>
-											<Icon name="users" size={18} />
-											<span className="dk-upgrade__label">
-												{t('ce-get-teams')}
-											</span>
-											<em className="dk-upgrade__tag">Teams</em>
-										</button>
-										<button
-											type="button"
-											className="edition-offer__hide"
-											aria-label={t('close')}
-											onClick={() => dismissOffer('teams')}
-										>
-											<Icon name="x" size={12} />
-										</button>
-									</div>
-								) : null}
+								{SIDEBAR_OFFERS.filter((plan) => !dismissedOffers[plan]).map(
+									(plan) => (
+										<div className="edition-offer" key={plan}>
+											<button
+												id={plan === 'pro' ? 'top-panel-donate-button' : undefined}
+												type="button"
+												className={`dk-upgrade dk-upgrade--${plan}`}
+												title={t(`ce-get-${plan}`)}
+												onClick={() => openPlan(plan)}
+											>
+												<Icon name={PLAN_ICONS[plan]} size={18} />
+												<span className="dk-upgrade__label">
+													{t(`ce-get-${plan}`)}
+												</span>
+												<em className="dk-upgrade__tag">
+													{t(OFFER_TAGS[plan])}
+												</em>
+											</button>
+											<button
+												type="button"
+												className="edition-offer__hide"
+												aria-label={`${t('close')}: ${t(`ce-get-${plan}`)}`}
+												onClick={() => dismissOffer(plan)}
+											>
+												<Icon name="x" size={12} />
+											</button>
+										</div>
+									),
+								)}
 							</div>
 						) : null}
 					</nav>
@@ -813,19 +932,30 @@ export default function HomePage(): React.ReactElement {
 							</button>
 						</div>
 
-						<button
-							type="button"
-							className={`dk-nav${settingsTab === 'appearance' ? ' is-current' : ''}`}
-							aria-current={settingsTab === 'appearance' ? 'page' : undefined}
-							onClick={() => setSettingsTab('appearance')}
-							title={t('ce-nav-appearance')}
-						>
-							<span className="dk-nav__icon">
-								<Icon name="palette" size={20} />
-							</span>
-							<span className="dk-nav__label">{t('ce-nav-appearance')}</span>
-						</button>
+						<div className="dk-nav-group">
+							<span className="dk-overline">{t('settings-app-group')}</span>
+						</div>
 
+						{SETTINGS_PAGES.map(({ tab, icon, title }) => (
+							<button
+								key={tab}
+								type="button"
+								className={`dk-nav${settingsTab === tab ? ' is-current' : ''}`}
+								aria-current={settingsTab === tab ? 'page' : undefined}
+								onClick={() => setSettingsTab(tab)}
+								title={t(title)}
+							>
+								<span className="dk-nav__icon">
+									<Icon name={icon} size={20} />
+								</span>
+								<span className="dk-nav__label">{t(title)}</span>
+							</button>
+						))}
+					</nav>
+				)}
+
+				<div className="dk-sidebar__foot">
+					{inSettings ? (
 						<button
 							type="button"
 							className={`dk-nav${settingsTab === 'about' ? ' is-current' : ''}`}
@@ -838,52 +968,55 @@ export default function HomePage(): React.ReactElement {
 							</span>
 							<span className="dk-nav__label">{t('about')}</span>
 						</button>
-					</nav>
-				)}
+					) : (
+						<>
+							<button
+								id="top-panel-tutorial-button"
+								type="button"
+								data-coach="nav-tutorial"
+								className={`dk-nav${page === 'tutorials' ? ' is-current' : ''}`}
+								aria-current={page === 'tutorials' ? 'page' : undefined}
+								onClick={() => {
+									setTutorial(null);
+									navigateToAppPage('tutorials');
+								}}
+								title={t('onboarding-tutorials')}
+							>
+								<span className="dk-nav__icon">
+									<Icon name="school" size={20} />
+								</span>
+								<span className="dk-nav__label">{t('onboarding-tutorials')}</span>
+							</button>
 
-				<div className="dk-sidebar__foot">
-					<button
-						id="top-panel-tutorial-button"
-						type="button"
-						className="dk-nav"
-						onClick={() => openExternal('https://deskreen.com/howto')}
-						title={t('tutorial')}
-					>
-						<span className="dk-nav__icon">
-							<Icon name="school" size={20} />
-						</span>
-						<span className="dk-nav__label">{t('tutorial')}</span>
-						<span className="dk-nav__out" aria-hidden="true">
-							<Icon name="external-link" size={14} />
-						</span>
-					</button>
+							<button
+								id="top-panel-help-button"
+								type="button"
+								data-coach="nav-help"
+								className="dk-nav dk-nav--help"
+								onClick={() => setIsHelpOpen(true)}
+								title={t('ce-help-support')}
+							>
+								<span className="dk-nav__icon">
+									<Icon name="lifebuoy" size={20} />
+								</span>
+								<span className="dk-nav__label">{t('ce-help-support')}</span>
+							</button>
 
-					<button
-						id="top-panel-help-button"
-						type="button"
-						className="dk-nav dk-nav--help"
-						onClick={() => setIsHelpOpen(true)}
-						title={t('ce-help-support')}
-					>
-						<span className="dk-nav__icon">
-							<Icon name="lifebuoy" size={20} />
-						</span>
-						<span className="dk-nav__label">{t('ce-help-support')}</span>
-					</button>
-
-					<button
-						id="top-panel-settings-button"
-						type="button"
-						className={`dk-nav${inSettings ? ' is-current' : ''}`}
-						aria-current={inSettings ? 'page' : undefined}
-						onClick={() => openSettings('general')}
-						title={t('settings')}
-					>
-						<span className="dk-nav__icon">
-							<Icon name="settings" size={20} />
-						</span>
-						<span className="dk-nav__label">{t('settings')}</span>
-					</button>
+							<button
+								id="top-panel-settings-button"
+								type="button"
+								data-coach="nav-settings"
+								className="dk-nav"
+								onClick={() => openSettings('general')}
+								title={t('settings')}
+							>
+								<span className="dk-nav__icon">
+									<Icon name="settings" size={20} />
+								</span>
+								<span className="dk-nav__label">{t('settings')}</span>
+							</button>
+						</>
+					)}
 				</div>
 			</aside>
 
@@ -892,15 +1025,20 @@ export default function HomePage(): React.ReactElement {
 					<h1 className="dk-title">{pageTitle}</h1>
 
 					{!inSettings ? (
-						isNoWiFiError ? (
+						page === 'trusted-devices' && !isTrustedOn ? (
+							<span className="dk-pill">
+								<span className="dk-pill__dot" />
+								{t('desktop-permission-off')}
+							</span>
+						) : isNoWiFiError ? (
 							<span className="dk-pill dk-pill--warn">
 								<span className="dk-pill__dot" />
 								{t('ce-status-offline')}
 							</span>
 						) : isSharingLive ? (
-							<span className="dk-pill dk-pill--live">
+							<span className="dk-pill dk-pill--live" data-coach="live">
 								<span className="dk-pill__dot" />
-								{t('ce-status-live')}
+								{`${t('ce-status-live')} · ${getDeviceName(connectedDevices[0])}`}
 							</span>
 						) : (
 							<span className="dk-pill dk-pill--ok">
@@ -929,7 +1067,46 @@ export default function HomePage(): React.ReactElement {
 							onOpenVirtualDisplaysPreview={() =>
 								navigateToAppPage('virtual-displays')
 							}
+							onOpenTutorial={(id) => {
+								setTutorial({ id });
+								navigateToAppPage('tutorials');
+							}}
+							onStartFirstShare={startFirstShare}
 						/>
+					) : page === 'notifications' ? (
+						<NotificationsView
+							onBack={() => navigateToAppPage('welcome')}
+							onOpenSettings={() => openSettings('notifications')}
+						/>
+					) : page === 'tutorials' ? (
+						<TutorialsView
+							key={tutorial?.id}
+							request={tutorial}
+							onOpenTrustedDevices={startFirstShare}
+							onOpenCursorHighlight={() => openSettings('cursor')}
+							onOpenVideoSettings={() => openSettings('video')}
+							onStartTour={() => {
+								navigateToAppPage('welcome');
+								setCoach('ui-tour');
+							}}
+							onStuck={() => setIsHelpOpen(true)}
+						/>
+					) : page === 'trusted-devices' && !isTrustedOn ? (
+						<div className="dk-card dk-empty ce-trusted-off">
+							<span className="dk-empty__icon" aria-hidden="true">
+								<Icon name="shield-check" size={26} />
+							</span>
+							<h3 className="dk-empty__title">{t('ce-trusted-off')}</h3>
+							<p className="dk-empty__text">{t('ce-trusted-off-text')}</p>
+							<button
+								type="button"
+								className="dk-button dk-button--primary"
+								onClick={() => void switchTrusted(true)}
+							>
+								<Icon name="player-play" size={18} />
+								<span>{t('shell-trusted-start')}</span>
+							</button>
+						</div>
 					) : page === 'trusted-devices' ? (
 						<DeskreenStepper
 							activeStep={activeStep}
@@ -942,14 +1119,8 @@ export default function HomePage(): React.ReactElement {
 							onOpenConnectedDevices={() =>
 								navigateToAppPage('connected-devices')
 							}
-							onSharingStarted={(device) => {
-								pushActivity(
-									t('sharing-screen'),
-									device
-										? `${device.deviceType || device.deviceBrowser} (${device.deviceIP})`
-										: t('now-you-can-see-your-screen-on-other-device'),
-								);
-							}}
+							isSourceSkipped={isSourceSkipped}
+							onOpenNetworking={() => openSettings('networking')}
 						/>
 					) : page === 'connected-devices' ? (
 						<ConnectedDevicesView
@@ -974,6 +1145,7 @@ export default function HomePage(): React.ReactElement {
 							latestVersion={latestVersion}
 							hasUpdate={hasUpdate}
 							onFixReset={handleFixReset}
+							onLatestVersion={setLatestVersion}
 						/>
 					)}
 				</div>
@@ -995,6 +1167,7 @@ export default function HomePage(): React.ReactElement {
 				helloWord={helloWord}
 				onContinue={() => {
 					setIsFirstStartOpen(false);
+					navigateToAppPage('welcome');
 					void window.electron.ipcRenderer.invoke(IpcEvents.SetAppStartedOnce);
 				}}
 			/>
@@ -1008,6 +1181,21 @@ export default function HomePage(): React.ReactElement {
 			/>
 
 			<ScreenRecordingPermissionModal isOpen={!hasScreenPermission} />
+
+			{question ? (
+				<StopDialog
+					icon={question === 'quit' ? 'power' : 'square'}
+					title={t(
+						question === 'quit' ? 'quit-title' : 'shell-stop-trusted-title',
+					)}
+					text={t('quit-text-one')}
+					confirmText={t(
+						question === 'quit' ? 'quit-confirm' : 'shell-trusted-stop',
+					)}
+					onConfirm={answerQuestion}
+					onKeep={() => setQuestion(null)}
+				/>
+			) : null}
 
 			{devicesOverPrompt && (
 				<AppDialog
@@ -1036,6 +1224,14 @@ export default function HomePage(): React.ReactElement {
 					</div>
 				</AppDialog>
 			)}
+			{coach ? (
+				<Coach
+					id={coach}
+					onStep={showCoachStep}
+					onStuck={() => setIsHelpOpen(true)}
+					onClose={closeCoach}
+				/>
+			) : null}
 			<Toasts />
 		</div>
 	);

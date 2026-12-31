@@ -346,6 +346,81 @@
 .vw-acts.end {
 	justify-content: flex-end;
 }
+/* the browser of this device is too old for this edition */
+.vw-old {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 14px;
+	width: 100%;
+	max-width: 560px;
+	padding: 18px;
+	border-radius: 18px;
+	border: 1px solid var(--warn-line);
+	background: var(--glass-2);
+	text-align: left;
+}
+.vw-old .vw-ic {
+	width: 42px;
+	height: 42px;
+	border-radius: 13px;
+}
+.vw-old-t {
+	flex: 1 1 0;
+	min-width: 0;
+}
+.vw-old-t b {
+	display: block;
+	font: 700 17px/1.25 var(--font);
+}
+.vw-old-t p {
+	margin-top: 6px;
+	font-size: 15px;
+	line-height: 1.45;
+	color: var(--text-2);
+}
+.vw-old-t p + p {
+	color: var(--text);
+}
+.vw-old .vw-x {
+	margin: -8px -8px 0 -4px;
+}
+.vw-old-acts {
+	flex: 1 0 100%;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding-left: 56px;
+}
+.vw-old-acts .vw-btn {
+	flex: 1 1 130px;
+	min-height: 44px;
+	white-space: normal;
+	text-align: center;
+	color: #ffffff;
+}
+.vw-old-acts .pro {
+	background: linear-gradient(135deg, #5871ec 0%, #6d5de6 54%, #8a4de0 100%);
+}
+.vw-old-acts .teams {
+	background: linear-gradient(110deg, #5871ec 0%, #8a4de0 45%, #167a9c 100%);
+}
+.vw-old-acts .vw-btn:hover {
+	filter: brightness(1.08);
+}
+.vw-old.is-over {
+	position: absolute;
+	z-index: 16;
+	top: 96px;
+	left: 50%;
+	width: calc(100% - 24px);
+	max-width: 520px;
+	transform: translateX(-50%);
+	background: var(--glass);
+	box-shadow: var(--glass-sh);
+	-webkit-backdrop-filter: blur(22px) saturate(1.5);
+	backdrop-filter: blur(22px) saturate(1.5);
+}
 /* the drawing: host computer, the way between, this device */
 .vw-lk {
 	display: flex;

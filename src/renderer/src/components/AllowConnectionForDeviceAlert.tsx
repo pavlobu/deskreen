@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import DeviceInfoCallout from './DeviceInfoCallout';
+import LegacyDeviceNote from './LegacyDeviceNote';
 import type { Device } from '../../../common/Device';
 import Icon from '@renderer/ui/Icon';
 
@@ -40,13 +41,16 @@ const AllowConnectionForDeviceAlert: React.FC<
 				</div>
 
 				<div className="dk-dialog__body">
-					<DeviceInfoCallout
-						deviceType={device?.deviceType}
-						deviceIP={device?.deviceIP}
-						deviceOS={device?.deviceOS}
-						deviceBrowser={device?.deviceBrowser}
-						deviceRoomId={device?.deviceRoomId}
-					/>
+					<div data-coach="ip">
+						<DeviceInfoCallout
+							deviceType={device?.deviceType}
+							deviceIP={device?.deviceIP}
+							deviceOS={device?.deviceOS}
+							deviceBrowser={device?.deviceBrowser}
+							deviceRoomId={device?.deviceRoomId}
+						/>
+					</div>
+					<LegacyDeviceNote device={device} isShort />
 				</div>
 
 				<div className="dk-dialog__actions">

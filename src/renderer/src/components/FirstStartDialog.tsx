@@ -5,14 +5,25 @@ import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import LanguageSelector from '@renderer/components/LanguageSelector';
 import InterfaceSizeSlider from '@renderer/components/InterfaceSizeSlider';
+import { PlanButton } from '@renderer/components/Plans/PlanButton';
 import { SettingsContext } from '@renderer/contexts/SettingsContext';
 import { BrandIcon } from '@renderer/ui/BrandLogo';
 import Icon from '@renderer/ui/Icon';
+import {
+	getEverythingIn,
+	getPlanDevicesText,
+	getPlanName,
+	PLAN_DEVICES,
+	PLAN_ICONS,
+	type Plan,
+} from '@renderer/ui/plans';
 import {
 	TEXT_SIZE_STEPS,
 	type InterfaceSizeStep,
 	type ThemeMode,
 } from '@renderer/ui/theme';
+
+const HELLO_PLANS: Plan[] = ['community', 'pro', 'teams'];
 
 interface FirstStartDialogProps {
 	isOpen: boolean;
@@ -30,6 +41,7 @@ const FirstStartDialog: React.FC<FirstStartDialogProps> = ({
 		useContext(SettingsContext);
 	const [draftInterfaceSize, setDraftInterfaceSize] =
 		useState<InterfaceSizeStep | null>(null);
+	const [isLookStep, setIsLookStep] = useState(false);
 
 	if (!isOpen) return null;
 
@@ -39,44 +51,102 @@ const FirstStartDialog: React.FC<FirstStartDialogProps> = ({
 		{ value: 'dark', label: t('ce-theme-dark') },
 	];
 
+	if (!isLookStep) {
+		return createPortal(
+			<AppDialog
+				key="hello"
+				className="ce-dialog-backdrop"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="first-start-title"
+			>
+				<div className="ce-dialog-panel ce-dialog-panel--lg ce-first-start ce-hello">
+					<div className="ce-hello__language">
+						<LanguageSelector
+							id="first-start-hello-lang"
+							ariaLabel={t('language')}
+						/>
+					</div>
+
+					<div className="ce-hello__head">
+						<BrandIcon size={64} className="dk-brand__icon" />
+						{/* the key fades every greeting in */}
+						<h2 id="first-start-title" key={helloWord}>
+							{helloWord}
+						</h2>
+						<p>{t('ce-hello-lead')}</p>
+					</div>
+
+					<div className="ce-hello__plans">
+						{HELLO_PLANS.map((plan) => (
+							<article key={plan} data-plan={plan}>
+								<header>
+									<span
+										className="edition-tile"
+										data-plan={plan}
+										aria-hidden="true"
+									>
+										<Icon name={PLAN_ICONS[plan]} size={18} />
+									</span>
+									<b>{getPlanName(plan, t)}</b>
+									<strong aria-hidden="true" translate="no">
+										{PLAN_DEVICES[plan]}
+									</strong>
+								</header>
+								<p>{getPlanDevicesText(plan, t)}</p>
+								{plan === 'community' ? null : (
+									<p className="ce-plan-includes">
+										<Icon name="check" size={16} />
+										<span>{getEverythingIn(plan, t)}</span>
+									</p>
+								)}
+								<p>
+									{plan === 'community'
+										? t('ce-hello-community')
+										: t(`ce-hello-${plan}`)}
+								</p>
+								{plan === 'community' || plan === 'conference' ? (
+									<span className="edition-plan__state">
+										{t('edition-free')}
+									</span>
+								) : (
+									<PlanButton plan={plan} isSmall id={`hello-get-${plan}`} />
+								)}
+							</article>
+						))}
+					</div>
+
+					<div className="dk-dialog__actions">
+						<button
+							type="button"
+							id="first-start-community"
+							className="dk-button dk-button--primary dk-button--lg"
+							style={{ width: '100%' }}
+							onClick={() => setIsLookStep(true)}
+							data-initial-focus=""
+						>
+							<span>{t('ce-hello-start')}</span>
+							<Icon name="chevron-right" size={18} />
+						</button>
+					</div>
+				</div>
+			</AppDialog>,
+			document.body,
+		);
+	}
+
 	return createPortal(
 		<AppDialog
+			key="look"
 			className="ce-dialog-backdrop"
 			role="dialog"
 			aria-modal="true"
-			aria-labelledby="first-start-title"
+			aria-labelledby="first-start-look-title"
 		>
 			<div className="ce-dialog-panel ce-first-start">
-				<div
-					style={{
-						display: 'flex',
-						flexDirection: 'column',
-						alignItems: 'center',
-						textAlign: 'center',
-						gap: '10px',
-					}}
-				>
-					<BrandIcon size={56} className="dk-brand__icon" />
-					<h2
-						id="first-start-title"
-						style={{
-							fontSize: 'calc(28px * var(--text-scale-title, 1))',
-							fontWeight: 700,
-							color: 'var(--text-strong)',
-							letterSpacing: '-0.02em',
-						}}
-					>
-						{helloWord}
-					</h2>
-					<p
-						style={{
-							fontSize: 'var(--fs-small)',
-							color: 'var(--text-2)',
-							maxWidth: '40ch',
-						}}
-					>
-						{t('ce-welcome-lead')}
-					</p>
+				<div className="ce-hello__head">
+					<h2 id="first-start-look-title">{t('ce-look-title')}</h2>
+					<p>{t('ce-look-lead')}</p>
 				</div>
 
 				<div className="dk-card dk-card--flush">
@@ -193,8 +263,16 @@ const FirstStartDialog: React.FC<FirstStartDialogProps> = ({
 				<div className="dk-dialog__actions">
 					<button
 						type="button"
+						className="dk-button dk-button--secondary dk-button--lg"
+						onClick={() => setIsLookStep(false)}
+					>
+						<Icon name="arrow-left" size={18} />
+						<span>{t('go-back')}</span>
+					</button>
+					<button
+						type="button"
+						id="first-start-continue"
 						className="dk-button dk-button--primary dk-button--lg"
-						style={{ width: '100%' }}
 						onClick={onContinue}
 						data-initial-focus=""
 					>

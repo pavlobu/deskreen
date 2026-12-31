@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom';
 import AppDialog from '@renderer/ui/AppDialog';
 import { useTranslation } from 'react-i18next';
 import DeviceInfoCallout from '@renderer/components/DeviceInfoCallout';
+import LegacyDeviceNote from '@renderer/components/LegacyDeviceNote';
+import { PlanButton } from '@renderer/components/Plans/PlanButton';
+import PlanLadder from '@renderer/components/Plans/PlanLadder';
 import SharingSourcePreviewCard from '@renderer/components/SharingSourcePreviewCard';
 import type { Device } from '../../../common/Device';
 import { IpcEvents } from '../../../common/IpcEvents.enum';
@@ -111,13 +114,6 @@ const ConnectedDevicesView: React.FC<ConnectedDevicesViewProps> = ({
 		);
 	}, [connectedDevices, fetchConnectedDevices, handleReset, t]);
 
-	const handleGetPro = (): void => {
-		void window.electron.ipcRenderer.invoke(
-			IpcEvents.OpenExternalLink,
-			'https://deskreen.com/download',
-		);
-	};
-
 	const isAtLimit = connectedDevices.length >= 1;
 	const fillPct = Math.min(100, connectedDevices.length * 100);
 
@@ -156,18 +152,12 @@ const ConnectedDevicesView: React.FC<ConnectedDevicesViewProps> = ({
 					</span>
 				</div>
 
-				<div className="ce-meter-card__cta">
-					<button
-						type="button"
-						className="dk-button edition-get dk-button--sm"
-						data-plan="pro"
-						onClick={handleGetPro}
-					>
-						<Icon name="crown" size={16} />
-						<span>{t('ce-get-pro')}</span>
-					</button>
-					<span className="ce-limit-hint">{t('ce-more-devices-with-pro')}</span>
-				</div>
+				{isAtLimit ? null : (
+					<div className="ce-meter-card__cta">
+						<PlanButton plan="pro" isSmall />
+						<span className="ce-limit-hint">{t('ce-more-devices-with-pro')}</span>
+					</div>
+				)}
 			</div>
 
 			<div
@@ -240,6 +230,7 @@ const ConnectedDevicesView: React.FC<ConnectedDevicesViewProps> = ({
 									deviceBrowser={device.deviceBrowser}
 									deviceRoomId={device.deviceRoomId}
 								/>
+								<LegacyDeviceNote device={device} />
 
 								<div>
 									<button
@@ -265,6 +256,8 @@ const ConnectedDevicesView: React.FC<ConnectedDevicesViewProps> = ({
 					))}
 				</div>
 			)}
+
+			{isAtLimit ? <PlanLadder /> : null}
 
 			{isAlertDisconnectAllOpen
 				? createPortal(

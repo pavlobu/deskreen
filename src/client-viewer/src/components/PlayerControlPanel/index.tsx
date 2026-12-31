@@ -11,6 +11,7 @@ import {
 	isPlayerFullscreen,
 	subscribeToPlayerFullscreenChange,
 } from '../../utils/playerFullscreen';
+import { getPlanUrl } from '../../../../shared/planLinks';
 import PrivacyControlDialog from '../PrivacyControlDialog';
 import MyDeviceInfoCard from '../MyDeviceInfoCard';
 import Logo from '../../ui/Logo';
@@ -21,6 +22,7 @@ import { DEVICE_ICON, getViewerDeviceKind } from '../../ui/deviceKind';
 import { AVAILABLE_LANGUAGES } from '../../ui/theme';
 import { attachPlayerSwipes } from './playerSwipes';
 import { showViewerToast } from '../../ui/toastStore';
+import { useChoiceList } from '../../ui/useChoiceList';
 
 interface PlayerControlPanelProps {
 	onSwitchChangedCallback: (isEnabled: boolean) => void;
@@ -68,6 +70,10 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 	const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
 	const [isDeviceInfoOpen, setIsDeviceInfoOpen] = useState(false);
 	const [isLangModalOpen, setIsLangModalOpen] = useState(false);
+	const languages = useChoiceList<HTMLDivElement>(
+		isLangModalOpen,
+		setIsLangModalOpen,
+	);
 	const controls = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const root = controls.current?.parentElement;
@@ -166,7 +172,7 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 							<b>Deskreen CE</b>
 							<small className={isPlaying ? '' : 'wait'}>
 								<i />
-								{isPlaying ? t('Connected!') : t('Pause')}
+								{isPlaying ? t('Connected!') : t('vw-paused-user')}
 							</small>
 						</span>
 					</button>
@@ -407,12 +413,22 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 						<b>Deskreen Community Edition</b>
 						<a
 							className="vw-link"
-							href="https://deskreen.com/download"
+							href={getPlanUrl('pro', currentLang)}
 							target="_blank"
 							rel="noopener noreferrer"
 						>
 							<Icon name="crown" size={15} />
 							<span>{t('get-deskreen-pro')}</span>
+							<Icon name="external-link" size={13} />
+						</a>
+						<a
+							className="vw-link"
+							href={getPlanUrl('teams', currentLang)}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							<Icon name="users" size={15} />
+							<span>{t('vw-get-teams')}</span>
 							<Icon name="external-link" size={13} />
 						</a>
 					</div>
@@ -462,12 +478,18 @@ const PlayerControlPanel: React.FC<PlayerControlPanelProps> = ({
 							<Icon name="x" size={20} />
 						</button>
 					</div>
-					<div className="vw-langs" role="menu">
+					<div
+						ref={languages.box}
+						className="vw-langs"
+						role="menu"
+						onKeyDown={languages.onKeyDown}
+					>
 						{AVAILABLE_LANGUAGES.map((lang) => (
 							<button
 								key={lang.code}
 								type="button"
 								role="menuitemradio"
+								tabIndex={currentLang === lang.code ? 0 : -1}
 								aria-checked={currentLang === lang.code}
 								className={currentLang === lang.code ? 'on' : ''}
 								onClick={() => {

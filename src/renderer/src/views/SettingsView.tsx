@@ -6,9 +6,14 @@ import { useTranslation } from 'react-i18next';
 import { SettingsContext } from '@renderer/contexts/SettingsContext';
 import LanguageSelector from '@renderer/components/LanguageSelector';
 import InterfaceSizeSlider from '@renderer/components/InterfaceSizeSlider';
+import ComparePlans from '@renderer/components/Plans/ComparePlans';
+import { PlanButton } from '@renderer/components/Plans/PlanButton';
+import { SettingRow } from '@renderer/components/Settings/SettingRow';
+import OpenSourceList from '@renderer/components/OpenSourceList';
 import UpdateCard from '@renderer/components/UpdateCard';
 import { BrandIcon } from '@renderer/ui/BrandLogo';
 import Icon from '@renderer/ui/Icon';
+import { getEverythingIn } from '@renderer/ui/plans';
 import {
 	TEXT_SIZE_STEPS,
 	TEXT_WEIGHT_STROKES,
@@ -17,9 +22,37 @@ import {
 	type TextWeight,
 	type ThemeMode,
 } from '@renderer/ui/theme';
+import {
+	ComputerCard,
+	DisplaySettings,
+	HighlightSettings,
+	NetworkSettings,
+	NotificationSettings,
+	PermissionSettings,
+	VideoSettings,
+} from './HostSettingsViews';
 import { IpcEvents } from '../../../common/IpcEvents.enum';
 
-export type SettingsTab = 'general' | 'plans' | 'appearance' | 'about';
+export type SettingsTab =
+	| 'general'
+	| 'plans'
+	| 'appearance'
+	| 'video'
+	| 'displays'
+	| 'notifications'
+	| 'networking'
+	| 'cursor'
+	| 'permissions'
+	| 'about';
+
+const HOST_PAGES: Partial<Record<SettingsTab, React.FC>> = {
+	video: VideoSettings,
+	displays: DisplaySettings,
+	notifications: NotificationSettings,
+	networking: NetworkSettings,
+	cursor: HighlightSettings,
+	permissions: PermissionSettings,
+};
 
 interface SettingsViewProps {
 	tab: SettingsTab;
@@ -27,6 +60,7 @@ interface SettingsViewProps {
 	latestVersion: string;
 	hasUpdate: boolean;
 	onFixReset: () => void;
+	onLatestVersion: (version: string) => void;
 }
 
 const SettingsView: React.FC<SettingsViewProps> = ({
@@ -35,6 +69,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 	latestVersion,
 	hasUpdate,
 	onFixReset,
+	onLatestVersion,
 }) => {
 	const { t } = useTranslation();
 	const {
@@ -68,6 +103,53 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 		void window.electron.ipcRenderer.invoke(IpcEvents.OpenExternalLink, url);
 	};
 
+	const [plansPage, setPlansPage] = useState<'plans' | 'compare'>('plans');
+	const [updateState, setUpdateState] = useState<
+		'idle' | 'looking' | 'checked' | 'failed'
+	>('idle');
+
+	const checkForUpdates = async (): Promise<void> => {
+		if (updateState === 'looking') return;
+		setUpdateState('looking');
+		try {
+			const version = await window.electron.ipcRenderer.invoke(
+				IpcEvents.CheckForUpdates,
+			);
+			if (version) onLatestVersion(version);
+			setUpdateState(version ? 'checked' : 'failed');
+		} catch (error) {
+			console.error('Failed to look for a new version:', error);
+			setUpdateState('failed');
+		}
+	};
+
+	const updateLine = {
+		idle: '',
+		looking: t('update-line-looking'),
+		checked: t('ce-up-to-date'),
+		failed: t('update-line-failed'),
+	}[updateState];
+
+	const updateRow = (
+		<SettingRow
+			icon="cloud-download"
+			title={`${t('version')} ${currentVersion || '—'}`}
+			text={hasUpdate ? t('new-version-available') : updateLine}
+		>
+			<button
+				type="button"
+				className="dk-button dk-button--secondary dk-button--sm"
+				disabled={updateState === 'looking'}
+				onClick={() => {
+					void checkForUpdates();
+				}}
+			>
+				<Icon name="refresh" size={16} />
+				<span>{t('update-check')}</span>
+			</button>
+		</SettingRow>
+	);
+
 	const [isResetModalOpen, setIsResetModalOpen] = useState(false);
 	const [isResettingApp, setIsResettingApp] = useState(false);
 
@@ -90,6 +172,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 		}
 	}, [isResettingApp]);
 
+	const HostPage = HOST_PAGES[tab];
+	if (HostPage) return <HostPage />;
+
 	if (tab === 'general') {
 		return (
 			<>
@@ -101,8 +186,13 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 						/>
 					) : null}
 
-					<div className="dk-card dk-card--flush">
+					<div className="dk-card dk-card--flush ce-rows">{updateRow}</div>
+
+					<div className="dk-card dk-card--flush ce-rows">
 						<div className="dk-row-setting">
+							<span className="ce-setting-icon" aria-hidden="true">
+								<Icon name="language" size={18} />
+							</span>
 							<div className="dk-row-setting__text">
 								<label
 									htmlFor="settings-lang-select"
@@ -121,6 +211,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 						</div>
 
 						<div className="dk-row-setting">
+							<span className="ce-setting-icon" aria-hidden="true">
+								<Icon name="tool" size={18} />
+							</span>
 							<div className="dk-row-setting__text">
 								<div className="dk-row-setting__title">{t('fix-reset')}</div>
 								<div className="dk-row-setting__desc">
@@ -137,6 +230,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 							</button>
 						</div>
 					</div>
+
+					<ComputerCard />
 
 					<section
 						className="dk-card ce-danger-card"
@@ -525,7 +620,34 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 	if (tab === 'plans') {
 		return (
 			<div className="ce-settings-panel ce-settings-panel--wide">
-				<div className="edition-plans__cards">
+				<div
+					className="dk-segmented ce-plans-switch"
+					role="radiogroup"
+					aria-label={t('ce-nav-plans')}
+				>
+					{(
+						[
+							['plans', 'ce-nav-plans'],
+							['compare', 'edition-compare'],
+						] as const
+					).map(([id, title]) => (
+						<button
+							key={id}
+							type="button"
+							role="radio"
+							className="dk-segmented__option"
+							aria-checked={plansPage === id}
+							onClick={() => setPlansPage(id)}
+						>
+							{t(title)}
+						</button>
+					))}
+				</div>
+				{plansPage === 'compare' ? <ComparePlans /> : null}
+				<div
+					className="edition-plans__cards"
+					hidden={plansPage === 'compare'}
+				>
 					<article
 						className="edition-plan"
 						id="plan-community"
@@ -584,6 +706,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 						<ul className="edition-benefits" data-plan="pro">
 							<li>
 								<Icon name="check" size={16} />
+								<span>{getEverythingIn('pro', t)}</span>
+							</li>
+							<li>
+								<Icon name="check" size={16} />
 								<span>{t('ce-vd-benefit-1')}</span>
 							</li>
 							<li>
@@ -600,16 +726,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 							</li>
 						</ul>
 						<footer>
-							<button
-								type="button"
-								className="dk-button edition-get"
-								data-plan="pro"
-								id="plan-get-pro"
-								onClick={() => openExternal('https://deskreen.com/download')}
-							>
-								<Icon name="crown" size={16} />
-								<span>{t('ce-get-pro')}</span>
-							</button>
+							<PlanButton plan="pro" id="plan-get-pro" />
 						</footer>
 					</article>
 
@@ -637,6 +754,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 						<ul className="edition-benefits" data-plan="teams">
 							<li>
 								<Icon name="check" size={16} />
+								<span>{getEverythingIn('teams', t)}</span>
+							</li>
+							<li>
+								<Icon name="check" size={16} />
 								<span>{t('ce-pres-benefit-1')}</span>
 							</li>
 							<li>
@@ -647,22 +768,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 								<Icon name="check" size={16} />
 								<span>{t('ce-pres-benefit-3')}</span>
 							</li>
-							<li>
-								<Icon name="check" size={16} />
-								<span>{t('ce-pres-benefit-4')}</span>
-							</li>
 						</ul>
 						<footer>
-							<button
-								type="button"
-								className="dk-button edition-get"
-								data-plan="teams"
-								id="plan-get-teams"
-								onClick={() => openExternal('https://deskreen.com/download')}
-							>
-								<Icon name="users" size={16} />
-								<span>{t('ce-get-teams')}</span>
-							</button>
+							<PlanButton plan="teams" id="plan-get-teams" />
 						</footer>
 					</article>
 
@@ -688,6 +796,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 						<ul className="edition-benefits" data-plan="conference">
 							<li>
 								<Icon name="check" size={16} />
+								<span>{getEverythingIn('conference', t)}</span>
+							</li>
+							<li>
+								<Icon name="check" size={16} />
 								<span>{t('edition-b-no-limit')}</span>
 							</li>
 							<li>
@@ -702,28 +814,16 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 								<Icon name="check" size={16} />
 								<span>{t('edition-b-guests')}</span>
 							</li>
-							<li>
-								<Icon name="check" size={16} />
-								<span>{t('ce-plan-conference-everything')}</span>
-							</li>
 						</ul>
 						<footer>
-							<button
-								type="button"
-								className="dk-button edition-get"
-								data-plan="conference"
-								id="plan-get-conference"
-								onClick={() => openExternal('https://deskreen.com/download')}
-							>
-								<Icon name="building" size={16} />
-								<span>{t('ce-get-conference')}</span>
-							</button>
+							<PlanButton plan="conference" id="plan-get-conference" />
 						</footer>
 					</article>
 				</div>
 
 				<article
 					className="edition-custom"
+					hidden={plansPage === 'compare'}
 					id="plan-custom"
 					aria-labelledby="plan-name-custom"
 				>
@@ -817,8 +917,22 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 						<Icon name="school" size={16} />
 						<span>{t('tutorial')}</span>
 					</button>
+					<button
+						type="button"
+						className="dk-button dk-button--tertiary dk-button--sm"
+						onClick={() =>
+							openExternal(
+								'https://github.com/pavlobu/deskreen/blob/master/LICENSE',
+							)
+						}
+					>
+						<Icon name="file-text" size={16} />
+						<span>{t('ce-license')}</span>
+					</button>
 				</div>
 			</div>
+			<div className="dk-card dk-card--flush ce-rows">{updateRow}</div>
+			<OpenSourceList />
 		</div>
 	);
 };

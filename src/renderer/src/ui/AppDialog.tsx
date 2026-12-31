@@ -7,6 +7,7 @@ import {
 	type Dispatch,
 	type SetStateAction,
 } from 'react';
+import { useIsStartupDone } from './startup';
 
 const FOCUSABLE = [
 	'a[href]',
@@ -62,11 +63,14 @@ export const DialogStack = createContext<
 	Dispatch<SetStateAction<HTMLDialogElement[]>>
 >(() => {});
 
-export default function AppDialog({
-	children,
-	onDismiss,
-	...props
-}: ComponentProps<'dialog'> & { onDismiss?: () => void }) {
+type AppDialogProps = ComponentProps<'dialog'> & { onDismiss?: () => void };
+
+// An open dialog lies above everything, also above the startup picture. It waits until that is gone.
+export default function AppDialog(props: AppDialogProps) {
+	return useIsStartupDone() ? <OpenDialog {...props} /> : null;
+}
+
+function OpenDialog({ children, onDismiss, ...props }: AppDialogProps) {
 	const ref = useRef<HTMLDialogElement>(null);
 	const setStack = useContext(DialogStack);
 

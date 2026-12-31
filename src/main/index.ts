@@ -93,6 +93,7 @@ import installExtensions from './utils/installExtensions';
 import getNewVersionTag from './utils/getNewVersionTag';
 import { initIpcMainHandlers } from './helpers/ipcMainHandlers';
 import { initGlobals } from './helpers/initGlobals';
+import { getHostSettings } from './helpers/hostSettingsStore';
 import { ElectronStoreKeys } from '../common/ElectronStoreKeys.enum';
 import { getDeskreenGlobal } from './helpers/getDeskreenGlobal';
 import { startLogBufferCleanup } from './utils/LoggerWithFilePrefix';
@@ -173,7 +174,9 @@ export default class DeskreenApp {
 			if (
 				latestAppVersion === '' ||
 				latestAppVersion === deskreenGlobal.currentAppVersion ||
-				!Notification.isSupported()
+				!Notification.isSupported() ||
+				!getHostSettings().isNotifying ||
+				!getHostSettings().isNotifyingUpdate
 			) {
 				return;
 			}

@@ -23,8 +23,15 @@ import { store } from '../../common/deskreen-electron-store';
 import DesktopCapturerSourceType from '../../common/DesktopCapturerSourceType';
 import isLinuxWaylandSession from '../utils/isLinuxWaylandSession';
 import { checkScreenRecordingPermission } from './checkScreenRecordingPermission';
+import { handle } from './handleIpc';
+import {
+	initHostExtras,
+	isAcceptingDevices,
+	setAcceptingDevices,
+} from './hostExtras';
 
 export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
+	ipcMain.removeAllListeners('client-changed-language');
 	ipcMain.on('client-changed-language', async (_, newLangCode) => {
 		if (!newLangCode || typeof newLangCode !== 'string') return;
 		if (i18n.language !== newLangCode) {
@@ -35,16 +42,16 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		}
 	});
 
-	ipcMain.handle('get-signaling-server-port', () => {
+	handle('get-signaling-server-port', () => {
 		if (mainWindow === null) return;
 		mainWindow.webContents.send('sending-port-from-main', signalingServer.port);
 	});
 
-	ipcMain.handle('get-all-displays', () => {
+	handle('get-all-displays', () => {
 		return screen.getAllDisplays();
 	});
 
-	ipcMain.handle('get-display-size-by-display-id', (_, displayID: string) => {
+	handle('get-display-size-by-display-id', (_, displayID: string) => {
 		const display = screen.getAllDisplays().find((d: Display) => {
 			return `${d.id}` === displayID;
 		});
@@ -60,11 +67,11 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		return undefined;
 	});
 
-	ipcMain.handle(IpcEvents.GetIsLinuxWaylandSession, () => {
+	handle(IpcEvents.GetIsLinuxWaylandSession, () => {
 		return isLinuxWaylandSession;
 	});
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.RequestDesktopCapturerPortalSource,
 		async (_, { mode }: { mode: 'screen' | 'window' }) => {
 			const types =
@@ -94,7 +101,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		},
 	);
 
-	ipcMain.handle('main-window-onbeforeunload', () => {
+	handle('main-window-onbeforeunload', () => {
 		const deskreenGlobal = getDeskreenGlobal();
 		deskreenGlobal.connectedDevicesService = new ConnectedDevicesService();
 		deskreenGlobal.roomIDService = new RoomIDService();
@@ -117,15 +124,15 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		deskreenGlobal.sharingSessionService.sharingSessions.clear();
 	});
 
-	ipcMain.handle('get-latest-version', () => {
+	handle('get-latest-version', () => {
 		return getDeskreenGlobal().latestAppVersion;
 	});
 
-	ipcMain.handle('get-current-version', () => {
+	handle('get-current-version', () => {
 		return getDeskreenGlobal().currentAppVersion;
 	});
 
-	ipcMain.handle('get-local-lan-ip', async () => {
+	handle('get-local-lan-ip', async () => {
 		const deskreenGlobal = getDeskreenGlobal();
 		if (deskreenGlobal.cliLocalIp) {
 			return deskreenGlobal.cliLocalIp;
@@ -134,20 +141,20 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		return ip;
 	});
 
-	ipcMain.handle('check-wifi-connection', async () => {
+	handle('check-wifi-connection', async () => {
 		return isWifiConnected();
 	});
 
-	ipcMain.handle(IpcEvents.GetPort, () => {
+	handle(IpcEvents.GetPort, () => {
 		return signalingServer.port;
 	});
 
-	ipcMain.handle(IpcEvents.GetAppPath, () => {
+	handle(IpcEvents.GetAppPath, () => {
 		const deskreenGlobal = getDeskreenGlobal();
 		return deskreenGlobal.appPath;
 	});
 
-	ipcMain.handle(IpcEvents.UnmarkRoomIDAsTaken, (_, roomID) => {
+	handle(IpcEvents.UnmarkRoomIDAsTaken, (_, roomID) => {
 		const deskreenGlobal = getDeskreenGlobal();
 		deskreenGlobal.roomIDService.unmarkRoomIDAsTaken(roomID);
 	});
@@ -158,6 +165,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		try {
 			const deskreenGlobal = getDeskreenGlobal();
 			if (
+				!isAcceptingDevices() ||
 				!deskreenGlobal.connectedDevicesService.isSlotAvailable() ||
 				deskreenGlobal.sharingSessionService
 					.waitingForConnectionSharingSession !== null
@@ -174,7 +182,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		}
 	}
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.CreateWaitingForConnectionSharingSession,
 		async (_, roomID?: string) => {
 			await createWaitingForConnectionSharingSession(roomID);
@@ -200,9 +208,33 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 			null;
 	}
 
-	ipcMain.handle(IpcEvents.ResetWaitingForConnectionSharingSession, () => {
+	handle(IpcEvents.ResetWaitingForConnectionSharingSession, () => {
 		resetWaitingForConnectionSharingSession();
 	});
+
+	handle(IpcEvents.GetIsTrustedDevicesOn, () => isAcceptingDevices());
+
+	handle(IpcEvents.SetIsTrustedDevicesOn, async (_, isOn: unknown) => {
+		setAcceptingDevices(isOn === true);
+		if (isOn === true) {
+			await createWaitingForConnectionSharingSession();
+			return;
+		}
+		const { connectedDevicesService, sharingSessionService } =
+			getDeskreenGlobal();
+		connectedDevicesService.getDevices().forEach((device) => {
+			const session = sharingSessionService.sharingSessions.get(
+				device.sharingSessionID,
+			);
+			session?.disconnectByHostMachineUser();
+			session?.destroy();
+			sharingSessionService.sharingSessions.delete(device.sharingSessionID);
+		});
+		resetWaitingForConnectionSharingSession();
+		connectedDevicesService.disconnectAllDevices();
+	});
+
+	const removeHostExtras = initHostExtras(mainWindow);
 
 	const removeViewerAvailabilityListener =
 		getDeskreenGlobal().connectedDevicesService.addAvailabilityListener(
@@ -224,10 +256,11 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		);
 
 	mainWindow.on('closed', () => {
+		removeHostExtras();
 		removeViewerAvailabilityListener();
 	});
 
-	ipcMain.handle(IpcEvents.SetDeviceConnectedStatus, () => {
+	handle(IpcEvents.SetDeviceConnectedStatus, () => {
 		if (
 			getDeskreenGlobal().sharingSessionService
 				.waitingForConnectionSharingSession !== null
@@ -239,7 +272,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		}
 	});
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.GetSourceDisplayIDByDesktopCapturerSourceID,
 		(_, sourceId) => {
 			return getDeskreenGlobal().desktopCapturerSourcesService.getSourceDisplayIDByDisplayCapturerSourceID(
@@ -248,7 +281,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		},
 	);
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.DisconnectPeerAndDestroySharingSessionBySessionID,
 		(_, sessionId) => {
 			const sharingSession =
@@ -268,7 +301,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		},
 	);
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.GetDesktopCapturerSourceIdBySharingSessionId,
 		(_, sessionId) => {
 			return getDeskreenGlobal().sharingSessionService.sharingSessions.get(
@@ -277,23 +310,23 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		},
 	);
 
-	ipcMain.handle(IpcEvents.GetConnectedDevices, () => {
+	handle(IpcEvents.GetConnectedDevices, () => {
 		return getDeskreenGlobal().connectedDevicesService.getDevices();
 	});
 
-	ipcMain.handle(IpcEvents.GetViewerConnectionAvailability, () => {
+	handle(IpcEvents.GetViewerConnectionAvailability, () => {
 		return getDeskreenGlobal().connectedDevicesService.isSlotAvailable();
 	});
 
-	ipcMain.handle(IpcEvents.DisconnectDeviceById, (_, id) => {
+	handle(IpcEvents.DisconnectDeviceById, (_, id) => {
 		getDeskreenGlobal().connectedDevicesService.disconnectDeviceByID(id);
 	});
 
-	ipcMain.handle(IpcEvents.DisconnectAllDevices, () => {
+	handle(IpcEvents.DisconnectAllDevices, () => {
 		getDeskreenGlobal().connectedDevicesService.disconnectAllDevices();
 	});
 
-	ipcMain.handle(IpcEvents.AppLanguageChanged, async (_, newLang) => {
+	handle(IpcEvents.AppLanguageChanged, async (_, newLang) => {
 		if (!newLang || typeof newLang !== 'string') return;
 		if (store.get(ElectronStoreKeys.AppLanguage) !== newLang) {
 			store.set(ElectronStoreKeys.AppLanguage, newLang);
@@ -308,7 +341,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		}
 	});
 
-	ipcMain.handle(IpcEvents.GetDesktopCapturerServiceSourcesMap, () => {
+	handle(IpcEvents.GetDesktopCapturerServiceSourcesMap, () => {
 		const map =
 			getDeskreenGlobal().desktopCapturerSourcesService.getSourcesMap();
 		const res = {};
@@ -328,7 +361,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		return res;
 	});
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.GetDesktopCapturerServiceSourcesByIds,
 		(_, ids: string[]) => {
 			const map =
@@ -352,7 +385,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		},
 	);
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.GetWaitingForConnectionSharingSessionSourceId,
 		() => {
 			return getDeskreenGlobal().sharingSessionService
@@ -407,18 +440,18 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		connectedDevicesService.resetPendingConnectionDevice();
 	}
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.StartSharingOnWaitingForConnectionSharingSession,
 		() => {
 			startSharingOnWaitingForConnectionSharingSession();
 		},
 	);
 
-	ipcMain.handle(IpcEvents.GetPendingConnectionDevice, () => {
+	handle(IpcEvents.GetPendingConnectionDevice, () => {
 		return getDeskreenGlobal().connectedDevicesService.pendingConnectionDevice;
 	});
 
-	ipcMain.handle(IpcEvents.GetWaitingForConnectionSharingSessionRoomId, () => {
+	handle(IpcEvents.GetWaitingForConnectionSharingSessionRoomId, () => {
 		if (
 			getDeskreenGlobal().sharingSessionService
 				.waitingForConnectionSharingSession === null
@@ -429,7 +462,7 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 			.waitingForConnectionSharingSession?.roomID;
 	});
 
-	ipcMain.handle(
+	handle(
 		IpcEvents.GetDesktopSharingSourceIds,
 		async (_, { isEntireScreenToShareChosen }) => {
 			if (isLinuxWaylandSession) {
@@ -453,34 +486,34 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		},
 	);
 
-	ipcMain.handle(IpcEvents.SetDesktopCapturerSourceId, (_, id) => {
+	handle(IpcEvents.SetDesktopCapturerSourceId, (_, id) => {
 		getDeskreenGlobal().sharingSessionService.waitingForConnectionSharingSession?.setDesktopCapturerSourceID(
 			id,
 		);
 	});
 
-	ipcMain.handle(IpcEvents.GetIsFirstTimeAppStart, () => {
+	handle(IpcEvents.GetIsFirstTimeAppStart, () => {
 		if (store.has(ElectronStoreKeys.IsNotFirstTimeAppStart)) {
 			return false;
 		}
 		return true;
 	});
 
-	ipcMain.handle(IpcEvents.SetAppStartedOnce, () => {
+	handle(IpcEvents.SetAppStartedOnce, () => {
 		if (store.has(ElectronStoreKeys.IsNotFirstTimeAppStart)) {
 			store.delete(ElectronStoreKeys.IsNotFirstTimeAppStart);
 		}
 		store.set(ElectronStoreKeys.IsNotFirstTimeAppStart, 'true');
 	});
 
-	ipcMain.handle(IpcEvents.GetAppLanguage, () => {
+	handle(IpcEvents.GetAppLanguage, () => {
 		if (store.has(ElectronStoreKeys.AppLanguage)) {
 			return store.get(ElectronStoreKeys.AppLanguage);
 		}
 		return 'en';
 	});
 
-	ipcMain.handle(IpcEvents.DestroySharingSessionById, (_, id) => {
+	handle(IpcEvents.DestroySharingSessionById, (_, id) => {
 		if (
 			getDeskreenGlobal().sharingSessionService
 				.waitingForConnectionSharingSession?.id === id
@@ -495,22 +528,22 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		getDeskreenGlobal().sharingSessionService.sharingSessions.delete(id);
 	});
 
-	ipcMain.handle(IpcEvents.OpenExternalLink, (_, url: string) => {
+	handle(IpcEvents.OpenExternalLink, (_, url: string) => {
 		if (typeof url !== 'string') {
 			return;
 		}
 		shell.openExternal(url);
 	});
 
-	ipcMain.handle(IpcEvents.WriteTextToClipboard, (_, text) => {
+	handle(IpcEvents.WriteTextToClipboard, (_, text) => {
 		clipboard.writeText(text);
 	});
 
-	ipcMain.handle(IpcEvents.CheckScreenRecordingPermission, () => {
+	handle(IpcEvents.CheckScreenRecordingPermission, () => {
 		return checkScreenRecordingPermission();
 	});
 
-	ipcMain.handle(IpcEvents.SetInterfaceZoom, (_, factor: unknown) => {
+	handle(IpcEvents.SetInterfaceZoom, (_, factor: unknown) => {
 		if (typeof factor !== 'number' || !Number.isFinite(factor)) {
 			return;
 		}
@@ -520,13 +553,13 @@ export const initIpcMainHandlers = (mainWindow: BrowserWindow): void => {
 		}
 	});
 
-	ipcMain.handle(IpcEvents.RelaunchApp, () => {
+	handle(IpcEvents.RelaunchApp, () => {
 		app.releaseSingleInstanceLock();
 		app.relaunch();
 		app.exit(0);
 	});
 
-	ipcMain.handle(IpcEvents.ResetAppSettingsAndRestart, async () => {
+	handle(IpcEvents.ResetAppSettingsAndRestart, async () => {
 		const deskreenGlobal = getDeskreenGlobal();
 		try {
 			deskreenGlobal.connectedDevicesService.disconnectAllDevices();
