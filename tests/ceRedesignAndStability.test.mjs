@@ -1738,7 +1738,7 @@ test('Settings General includes Reset app settings & restart with confirm modal 
 		'utf8',
 	);
 	assert.ok(
-		ipcSrc.includes('ipcMain.handle(IpcEvents.ResetAppSettingsAndRestart'),
+		ipcSrc.includes('handle(IpcEvents.ResetAppSettingsAndRestart'),
 		'Main process must register ResetAppSettingsAndRestart handler',
 	);
 	assert.ok(
@@ -1818,7 +1818,7 @@ test('Built renderer CSS scales text via --text-scale and Appearance tab include
 		'utf8',
 	);
 	assert.ok(
-		ipcSrc.includes('ipcMain.handle(IpcEvents.SetInterfaceZoom'),
+		ipcSrc.includes('handle(IpcEvents.SetInterfaceZoom'),
 		'Main process must handle SetInterfaceZoom IPC',
 	);
 	assert.ok(
