@@ -75,6 +75,17 @@ const side = (v: ViewSpec, o?: Partial<StageThing>): StageThing => phone(v, { x:
 const at = (els: Record<string, StageThing>, o?: Omit<StageScene, 'els'>): StageScene => ({ els, ...o });
 const ON: [string, string][] = [['pc', 'dev']];
 const WAIT: [string, string, string][] = [['pc', 'dev', 'wait']];
+const WIDE: [string, string, string][] = [['pc', 'dev', 'wide']];
+const BIG: Partial<StageThing> = { x: 572, y: 82, s: 1.3 };
+
+// both devices at home, and the computer at home with the phone in a café
+const near = (pc: ViewSpec, dev: ViewSpec, o?: Omit<StageScene, 'els'>): StageScene => at({ pc: lap(pc, SM), dev: phone(dev, BIG) }, o);
+const far = (pc: ViewSpec, dev: ViewSpec, o?: Omit<StageScene, 'els'>, turn?: number): StageScene => at({
+	home: { d: 'place', x: 6, y: 90, s: 1, ic: 'home', text: 'Home' },
+	cafe: { d: 'place', x: 434, y: 90, s: 1, ic: 'coffee', text: 'Café' },
+	pc: lap(pc, { x: 36, y: 226, s: 0.6 }),
+	dev: turn ? side(dev, { x: 466, y: 262 }) : phone(dev, { x: 526, y: 146, s: 1.2 }),
+}, o);
 const NAMES = ['Ava', 'Jonas', 'Mila', 'Omar', 'Lena', 'Kai'];
 const DEV = ['phone', 'tab', 'phone', 'lap', 'phone', 'tab'];
 
@@ -303,8 +314,8 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		needs: 'A trusted phone or tablet',
 		steps: [
 			{
-				t: 'Ask from the tablet', x: 'Share your entire screen with a trusted device. Then press Control in the bar of its picture.', h: 'Tap Control on the tablet',
-				at: at({ pc: lap(['live', {}], SM), dev: tab(['ctl', {}]) }, { tap: 'dev:ctl', beams: ON }),
+				t: 'Touch the picture', x: 'Share your entire screen with a trusted device. Then tap the picture, as if it were the computer.', h: 'Tap the picture on the tablet',
+				at: at({ pc: lap(['live', {}], SM), dev: tab(['touch', {}]) }, { tap: 'dev', beams: ON }),
 			},
 			{
 				t: 'Say yes on the computer', x: 'Control is never a side effect. You allow it on its own, and only for this device.', h: 'Click Allow control', tip: 'It gets your mouse and your keyboard. Say yes only to your own device or to a person you trust.',
@@ -345,7 +356,7 @@ export const TUTORIALS: readonly TutorialDef[] = [
 				after: at({ pc: lap(['live', {}], SM), dev: side(['pic', {}], { name: 'iPhone' }) }, { beams: ON }),
 			},
 			{
-				t: 'The whole screen is yours', x: 'Watch in full, or press Control and use it as mouse and keyboard.', h: 'Move and click on the phone', free: 1, tip: 'It has to be on the same network as this computer, or in your VPN.',
+				t: 'The whole screen is yours', x: 'Watch in full, or touch the picture and use the phone as mouse and keyboard.', h: 'Move and click on the phone', free: 1, tip: 'It has to be on the same network as this computer, or in your VPN.',
 				at: at({ pc: lap(['live', { pill: 'rc' }], SM), dev: side(['pic', {}], { name: 'iPhone' }) }, { rc: 1, beams: [['dev', 'pc']] }),
 			},
 			{
@@ -383,7 +394,7 @@ export const TUTORIALS: readonly TutorialDef[] = [
 				after: at({ pc: lap(['live', {}], SM), dev: side(['pic', {}], { name: 'Android phone' }) }, { beams: ON }),
 			},
 			{
-				t: 'Watch it or steer it', x: 'Press Control and it is your mouse and keyboard. Still an address bar at the top? Full screen in the bar of the picture hides it.', h: 'Move and click on the phone', free: 1,
+				t: 'Watch it or steer it', x: 'Touch the picture, and the phone is your mouse and keyboard. Still an address bar at the top? Full screen in the bar of the picture hides it.', h: 'Move and click on the phone', free: 1,
 				at: at({ pc: lap(['live', { pill: 'rc' }], SM), dev: side(['pic', {}], { name: 'Android phone' }) }, { rc: 1, beams: [['dev', 'pc']] }),
 			},
 			{
@@ -429,30 +440,95 @@ export const TUTORIALS: readonly TutorialDef[] = [
 		end: { t: 'One app, always current', x: 'Watch, control and change screens. Everything works as in the browser.' },
 	},
 	{
-		id: 'away', plan: 'pro', group: 'devices', icon: 'world', min: 2,
-		name: 'Reach it from anywhere', line: 'Your screen in a café, over your own VPN.',
-		needs: 'A VPN such as Tailscale on both devices',
+		id: 'away', plan: 'pro', group: 'devices', icon: 'world', min: 3,
+		name: 'Reach it from anywhere', line: 'Your computer at home, you somewhere else.',
+		needs: 'A private VPN such as Tailscale, and a trusted device',
 		steps: [
 			{
-				t: 'Two places, one private road', x: 'At home both devices share one Wi-Fi. Away from home, your own VPN joins them again. Tailscale is an easy one.', h: 'Press Next', free: 1,
-				at: at({ home: { d: 'place', x: 6, y: 90, s: 1, ic: 'home', text: 'Home' }, cafe: { d: 'place', x: 434, y: 90, s: 1, ic: 'coffee', text: 'Café' }, pc: lap(['live', {}], { x: 36, y: 226, s: 0.6 }), dev: tab(['away-none', {}], { x: 490, y: 232, s: 0.84 }) }, { beams: WAIT }),
+				t: 'You left, the computer did not', x: 'The file you need is at home. There, both devices share one Wi-Fi. Out here, a private VPN joins them again.', h: 'Press Next', free: 1, tip: 'A private VPN connects your own devices with each other. A VPN that only hides your browsing cannot do that.',
+				at: far(['live', {}], ['away-none', {}], { beams: WAIT }),
 			},
 			{
-				t: 'Switch it on', x: 'You find it under Settings, Networking. Deskreen notices your VPN by itself.', h: 'Click the switch', tip: 'Wi-Fi at home keeps working at the same time.',
-				at: at({ pc: lap(['vpn', {}], SM), dev: tab(['away-none', {}]) }, { tap: 'pc:vpn' }),
+				t: 'Put the VPN on this computer', x: 'Tailscale is an easy one, and free for personal use. Install it and sign in.', h: 'Click Log in', tip: 'WireGuard, ZeroTier and NetBird work too.',
+				at: near(['vpnapp', {}], ['lock', {}], { tap: 'pc:login' }),
+				hold: 2200,
+				after: near(['vpnapp', { n: 1 }], ['lock', {}]),
+			},
+			{
+				t: 'And the same on your phone', x: 'Sign in there with the same account. The phone asks once if it may add a VPN.', h: 'Tap Log in on the phone', tip: 'A phone runs one VPN at a time. Turn off any other one first.',
+				at: near(['vpnapp', { n: 1 }], ['vpnapp', {}], { tap: 'dev:login', beams: WAIT }),
+				hold: 2800,
+				after: near(['vpnapp', { n: 2 }], ['vpnapp', { n: 2 }], { beams: ON }),
+			},
+			{
+				t: 'Let Deskreen answer there', x: 'Under Settings, Networking, turn on Private VPN access. Deskreen finds your VPN by itself.', h: 'Click the switch', tip: 'Your Wi-Fi keeps working at the same time.',
+				at: near(['vpn', {}], ['vpnapp', { n: 2 }], { tap: 'pc:vpn', beams: ON }),
 				hold: 2600,
-				after: at({ pc: lap(['vpn', { on: 1 }], SM), dev: tab(['away-none', {}]) }, { beams: WAIT }),
+				after: near(['vpn', { on: 1 }], ['vpnapp', { n: 2 }], { beams: ON }),
 			},
 			{
-				t: 'Save the second link', x: 'Your trusted device now has two links. One for home, one for everywhere else.', h: 'Tap Away from home on the tablet',
-				at: at({ pc: lap(['vpn', { on: 1 }], SM), dev: tab(['links', {}]) }, { tap: 'dev:away', beams: WAIT }),
+				t: 'Save the link for away from home', x: 'Do it now, while both are at home. Open Save link on the phone and copy the second link. Open it in a new tab, and add that page to the home screen.', h: 'Tap Copy next to the second link', tip: 'Only a trusted device has this link. Outside, the home link cannot load any more.',
+				at: near(['live', {}], ['links', {}], { tap: 'dev:away', beams: ON }),
+				hold: 2200,
+				after: near(['live', {}], ['links', { done: 1 }], { beams: ON }),
 			},
 			{
-				t: 'Your desk, next to a cappuccino', x: 'Your VPN encrypts the road between them, and nothing is open to the internet.', h: 'Move your mouse over the computer', free: 1,
-				at: at({ home: { d: 'place', x: 6, y: 90, s: 1, ic: 'home', text: 'Home' }, cafe: { d: 'place', x: 434, y: 90, s: 1, ic: 'coffee', text: 'Café' }, pc: lap(['live', {}], { x: 36, y: 226, s: 0.6 }), dev: tab(['pic', {}], { x: 490, y: 232, s: 0.84 }) }, { beams: [['pc', 'dev', 'wide']] }),
+				t: 'Try it before you leave', x: 'Turn off Wi-Fi on the phone, so that it uses mobile data. Then open the page you saved.', h: 'Tap the Deskreen icon', tip: 'The link works at home too, as long as the VPN is on.',
+				at: near(['live', {}], ['apps', { vpn: 1, data: 1 }], { tap: 'dev:app' }),
+				hold: 2400,
+				after: at({ pc: lap(['live', {}], SM), dev: side(['pic', {}]) }, { beams: WIDE }),
 			},
 		],
-		end: { t: 'Distance is a detail', x: 'Leave the computer on and awake. The rest travels with you.' },
+		end: { t: 'Distance is a detail', x: 'The road is ready. Next, take the mouse with you.', go: 'away-control' },
+	},
+	{
+		id: 'away-control', plan: 'pro', group: 'devices', icon: 'pointer', min: 4,
+		name: 'Control it from anywhere', line: 'Nobody at the desk, and your hand still on the mouse.',
+		needs: 'A trusted device that reaches this computer',
+		steps: [
+			{
+				t: 'Nobody is there to press Allow', x: 'At home you say yes on the computer. When you are away, nobody can. So you decide it now, for one device.', h: 'Click your phone in the list', tip: 'The list is under Trusted Devices, Manage trusted devices.',
+				at: near(['known', {}], ['pic', {}], { tap: 'pc:mine', beams: ON }),
+			},
+			{
+				t: 'Let it start without asking', x: 'The first setting lets this device ask for control. The second one lets it begin without a question.', h: 'Click the second switch', tip: 'Whoever holds this device then holds your computer. Turn it on only for your own device with a screen lock.',
+				at: near(['perm', {}], ['pic', {}], { tap: 'pc:always', beams: ON }),
+				hold: 3000,
+				after: near(['perm', { on: 1 }], ['pic', {}], { beams: ON }),
+			},
+			{
+				t: 'Let the picture start by itself', x: 'Share your entire screen with it once and keep that choice for next time. After that it opens without a click here.', h: 'Click Confirm', tip: 'Control needs an entire screen, never a single window.',
+				at: near(['confirm', { real: 1, dflt: 'on', name: 'Phone' }], ['choosing', {}], { tap: 'pc:confirm', beams: WAIT }),
+				after: near(['live', {}], ['pic', {}], { beams: ON }),
+			},
+			{
+				t: 'Keep the computer awake', x: 'A sleeping computer does not answer. In its power settings, let it never sleep while it is plugged in.', h: 'Click Never', tip: 'Leave Deskreen open and the screen unlocked. Turn the monitor off instead of locking it.',
+				at: near(['power', {}], ['pic', {}], { tap: 'pc:never', beams: ON }),
+				hold: 2600,
+				after: near(['rest', {}], ['pic', {}], { beams: ON }),
+			},
+			{
+				t: 'Let Deskreen start by itself', x: 'The computer may restart while you are away. Under Settings, General, turn on Autostart on Login.', h: 'Click the switch', tip: 'After a restart somebody still has to sign in to the computer first.',
+				at: near(['boot', {}], ['pic', {}], { tap: 'pc:boot', beams: ON }),
+				hold: 2400,
+				after: near(['boot', { on: 1 }], ['pic', {}], { beams: ON }),
+			},
+			{
+				t: 'Now go out', x: 'In a café or on a train, turn on the VPN and open the page you saved.', h: 'Tap the Deskreen icon',
+				at: far(['rest', {}], ['apps', { vpn: 1, data: 1 }], { tap: 'dev:app' }),
+				after: far(['live', {}], ['pic', {}], { beams: WIDE }, 1),
+			},
+			{
+				t: 'Touch the picture', x: 'A tap is a click. Press and hold for a right-click. Three fingers scroll, and the keyboard has its own button.', h: 'Move and click on the phone', free: 1,
+				at: far(['live', { pill: 'rc' }], ['hands', {}], { rc: 1, beams: [['dev', 'pc', 'wide']] }, 1),
+			},
+			{
+				t: 'Close it, and it is over', x: 'Close the page and nobody holds the mouse any more. Back home, Take back control stops it at once.', h: 'Click Take back control', tip: 'Lost the phone? Remove it under Trusted Devices and from your VPN account.',
+				at: at({ pc: lap(['live', { pill: 'rc' }], SM), dev: side(['hands', {}]) }, { rc: 1, tap: 'pc:back', beams: [['dev', 'pc']] }),
+				after: at({ pc: lap(['live', {}], SM), dev: side(['pic', {}]) }, { beams: ON }),
+			},
+		],
+		end: { t: 'Your desk fits in your pocket', x: 'Send the file, close the app, check the result. Then finish your coffee.' },
 	},
 	{
 		id: 'present', plan: 'teams', group: 'present', icon: 'presentation', min: 2,
@@ -660,13 +736,16 @@ export function stepPreview(step: TutorialStep): StageScene {
 /** the step with the best picture, where it is not the last one */
 const BEST_STEP: Record<string, number> = {
 	control: 2,
+	'away-control': 6,
 	present: 4,
 	'home-iphone': 3,
 	'home-android': 3,
 	'home-computer': 2,
 };
 
+/** The last press of "away" brings the picture, so that one shows what came after it. */
 export const lastView = ({ id, steps }: TutorialDef): StageScene =>
+	(id === 'away' && steps[steps.length - 1].after) ||
 	stepPreview(steps[BEST_STEP[id] ?? steps.length - 1]);
 
 const closingScenes = new Map(

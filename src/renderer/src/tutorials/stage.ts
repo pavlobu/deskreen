@@ -176,6 +176,15 @@ const pic = (kind: string, p?: Record<string, unknown>, live?: boolean) => {
 };
 const tag = (kind: string, text: string) => h(`span.u-tag.${kind}`, T(text));
 
+// a plain window of a private network, drawn by us: first the button, then the devices that are in it
+const vpnWindow = (box: HTMLElement, n: number): HTMLElement => {
+	box.append(h('.v-h', icon('world', 15), h('b', T('Tailscale')), n ? h('span.v-on', h('i'), T('Connected')) : null));
+	box.append(n
+		? h('.v-l', [['This computer', 'device-desktop'], ['Phone', 'device-mobile']].slice(0, n).map(([name, ic]) => h('.v-r', icon(ic, 16), h('b', T(name)), h('i'))))
+		: h('.v-m', h('span', icon('shield-check', 24)), h('b', T('Your private network')), h('small', T('Only your own devices are in it.')), btn('login', 'p', 'Log in')));
+	return box;
+};
+
 const COMPUTER: Record<string, (p: Record<string, unknown>) => HTMLElement> = {
 	qr: (p) => page(str(p.title, 'Trusted Devices'), (p.badge as [string, string] | undefined) || ['on', 'Ready'], h('.u-qr', h('div', { 'data-k': 'qr' }, qr()), h('div', h('b', T(str(p.head, 'Scan to connect'))), h('small', T('or type this address')), h(`code${p.addr2 ? '' : '.hot'}`, { 'data-k': 'addr' }, str(p.addr, '192.168.1.24:3131')), p.addr2 ? h('code.hot', str(p.addr2)) : null, p.join ? h('.u-row', btn('full', 'g', 'Full screen', 'maximize'), btn('print', 'g', 'Print', 'printer')) : null))),
 	ask: (p) => dialog(
@@ -186,7 +195,7 @@ const COMPUTER: Record<string, (p: Record<string, unknown>) => HTMLElement> = {
 	),
 	pick: () => h('.u', h('.u-m.mid', h('b.u-q', T('What should it see?')), h('.u-two', h('button.u-k', { type: 'button', 'data-k': 'screen', tabindex: -1 }, h('span', pic('desk')), h('b', T('Entire screen')), h('small', T('Everything on your display'))), h('button.u-k', { type: 'button', 'data-k': 'window', tabindex: -1 }, h('span', pic('slide')), h('b', T('Application window')), h('small', T('Share just one app')))))),
 	windows: () => h('.u', h('.u-m.mid', h('b.u-q', T('Select an application window')), h('.u-three', [['slide', 'PowerPoint', 'w1'], ['photo', T('Photos'), 'w2'], ['notes', T('Talking points'), 'w3']].map(([k, n, key]) => h('button.u-k', { type: 'button', 'data-k': key, tabindex: -1 }, h('span', pic(k)), h('b', n)))))),
-	confirm: (p) => page('Confirm', ['off', 'Not shared yet'], h('.u-cf', h('span', pic(str(p.pic, 'desk'))), h('div', h('b', T(str(p.name, 'iPhone'))), h('small', T(str(p.what, 'Entire screen'))), p.dflt ? h(`button.u-chk${p.dflt === 'on' ? '.on' : ''}`, { type: 'button', 'data-k': 'dflt', tabindex: -1 }, h('i', icon('check', 12)), h('span', T('Share the same source next time'))) : null, h('em')), btn('confirm', 'p.wide', 'Confirm and start sharing', 'player'))),
+	confirm: (p) => page('Confirm', ['off', 'Not shared yet'], h('.u-cf', h('span', pic(str(p.pic, 'desk'))), h('div', h('b', T(str(p.name, 'iPhone'))), h('small', T(str(p.what, 'Entire screen'))), p.dflt ? h(`button.u-chk${p.dflt === 'on' ? '.on' : ''}`, { type: 'button', 'data-k': 'dflt', tabindex: -1 }, h('i', icon('check', 12)), h('span', T(p.real ? 'Share same screen source for this device when available' : 'Share the same source next time'))) : null, h('em')), btn('confirm', 'p.wide', p.real ? 'Confirm' : 'Confirm and start sharing', p.real ? 'check' : 'player'))),
 	start: (p) => dialog(h('b.u-q', T('Start presenting on this network?')), h('.u-cf.st', h('span', pic('slide')), h('div', h('small', T('Who can watch')), h('b', T(str(p.who, 'Up to 25 viewers'))), h('small', T('Video quality')), h('.u-seg', ['Smooth', 'Automatic', 'Sharp'].map((n, i) => h(`span${i === 1 ? '.on' : ''}`, T(n))))), h('.u-row', btn('back', 'g', 'Back'), btn('start', 'p', 'Start presenting', 'player')))),
 	live: (p) => {
 		const n = h('.u-live', pic(str(p.pic, 'desk'), p, true));
@@ -232,6 +241,12 @@ const COMPUTER: Record<string, (p: Record<string, unknown>) => HTMLElement> = {
 	both: (p) => page('Deskreen', null, h('.u-ways.two', h('.u-way.hot', tile('presentation', 'gst'), h('b', T('Presentation')), h('small.ok', h('i'), T('Live')), h('span.u-see', T('Slides for the room'))), h(`button.u-way${p.on ? '.hot' : ''}`, { type: 'button', 'data-k': 'both', tabindex: -1 }, tile('shield-check', 'tru'), h('b', T('Trusted Devices')), p.on ? h('small.ok', h('i'), T('Live')) : h('small', T('Off')), h('span.u-see', T('Notes for you'))))),
 	server: (p) => page('Presentation', [p.on ? 'on' : 'off', p.on ? 'Venue is online' : 'Venue server not set up'], h('.u-r.big.srv', tile('server', p.on ? 'conf' : ''), h('div', h('b', p.on ? 'hall-a.venue.local' : T('Venue server')), h('small', T(p.on ? 'Guests join through this address.' : 'Install it on a computer in the hall.')))), p.on ? h('.u-qr.sm', h('div', qr()), h('div', h('b', T('Scan to join')), h('code.hot', 'hall-a.venue.local/join'), btn('start', 'p', 'Start presenting', 'player'))) : h('.u-row', btn('srv', 'p', 'Download venue server', 'download'))),
 	wifi: (p) => h('.u', h('.u-m.mid', h('b.u-q', T('Networks')), h('.u-list.nar', [['Travel router', 'mine'], ['Campsite', ''], ['Lake house', '']].map(([n, k]) => h(`button.u-r${k && p.on ? '.onn' : ''}`, { type: 'button', 'data-k': k || 'other', tabindex: -1 }, tile('wifi', k && p.on ? 'hot' : ''), h('div', h('b', T(n)), h('small', T(k && p.on ? 'Connected, no internet' : 'Available')))))))),
+	vpnapp: (p) => vpnWindow(h('.u'), num(p.n, 0)),
+	known: () => page('Manage trusted devices', null, h('.u-list', [['mine', 'Phone', 'device-mobile', 'iPhone · 192.168.1.44'], ['other', 'Tablet', 'tablet', 'iPad · 192.168.1.31']].map(([k, n, ic, sub]) => h('button.u-r', { type: 'button', 'data-k': k, tabindex: -1 }, tile(ic, 'tru'), h('div', h('b', T(n)), h('small', sub)), icon('chevron-right', 16))))),
+	perm: (p) => page('Phone', null, h('.u-r.big.long', h('div', h('b', T('Allow this device to request mouse control when sharing an entire screen'))), sw('ask', true)), h('.u-r.big.long', h('div', h('b', T('Always allow this device to control without asking again'))), sw('always', p.on)), p.on ? h('p.u-warn', T('Potentially insecure: anyone using this device can control your computer whenever it connects, without asking you first.')) : null),
+	power: (p) => page('Power', null, h('.u-r.big', tile('plug'), h('div', h('b', T('Put the computer to sleep')), h('small', T('While it is plugged in')))), h('.u-seg.full', [['half', 'After 30 minutes'], ['hour', 'After 1 hour'], ['never', 'Never']].map(([k, n]) => h(`button${k === str(p.on, 'half') ? '.on' : ''}`, { type: 'button', 'data-k': k, tabindex: -1 }, T(n))))),
+	boot: (p) => page('General', null, h('.u-r.big', tile('rocket', p.on ? 'hot' : ''), h('div', h('b', T('Autostart on Login')), h('small', T('Start Deskreen when you sign in.'))), sw('boot', p.on)), p.on ? h('.u-tray', icon('wifi', 14), logo(18)) : null),
+	rest: () => h('.dark.u-rest', h('span', h('i'), T('Awake'))),
 	off: () => h('.dark'),
 };
 
@@ -251,11 +266,13 @@ const DEVICE: Record<string, (p: Record<string, unknown>) => HTMLElement> = {
 	},
 	tvbar: (p) => h(`.w-tvb${p.full ? '.full' : ''}`, h('.w-a', icon('lock', 11), h('span', str(p.addr, '192.168.1.24:3131'))), h('.w-fit', pic(str(p.pic, 'desk'), p, true)), p.full ? null : h('.w-ctl', h('i'), h('button', { type: 'button', 'data-k': 'fs', tabindex: -1 }, icon('maximize', 15), T('Full screen')), h('i'))),
 	save: (p) => web('deskreen.local', h('span.w-logo', logo(44)), h('b', T(p.done ? 'Bookmark saved' : 'Your personal link')), p.done ? h('span.w-ok', icon('check', 20)) : h('button.w-btn', { type: 'button', 'data-k': 'save', tabindex: -1 }, icon('bookmark', 15), T('Add Bookmark'))),
-	apps: () => h('.w-apps', ['#6F8FF2', '#3DD68C', '#F5B544', '#ED7599', '#9B5CF6', ''].map((c) => (c ? h('i', { style: { background: c } }) : h('span', { 'data-k': 'app' }, logo(40))))),
 	name: (p) => web('deskreen.local/join', h('b', T('What is your name?')), h('.w-in', h('span', str(p.name)), h('em')), h('button.w-btn', { type: 'button', 'data-k': 'join', tabindex: -1 }, T('Join'))),
-	links: () => web('Deskreen', h('b', T('Your links')), h('button.w-lk', { type: 'button', tabindex: -1 }, icon('wifi', 14), T('Your personal link')), h('button.w-lk', { type: 'button', 'data-k': 'away', tabindex: -1 }, icon('world', 14), T('Away from home'))),
-	ctl: () => h('.w-flip', pic('desk', {}, true), h('.w-ctl', h('i'), h('button', { type: 'button', 'data-k': 'ctl', tabindex: -1 }, icon('pointer', 15), T('Control')), h('i'))),
 	nonet: () => web(T('No internet'), h('span.w-end', icon('wifi-off', 18)), h('b', T('You are offline')), h('small', T('and that is fine'))),
+	vpnapp: (p) => vpnWindow(h('.w.w-vpn'), num(p.n, 0)),
+	apps: (p) => h('.w-apps', p.vpn ? h('.w-stat', p.data ? icon('wifi-off', 12) : null, h('span', T('VPN'))) : null, ['#6F8FF2', '#3DD68C', '#F5B544', '#ED7599', '#9B5CF6', ''].map((c) => (c ? h('i', { style: { background: c } }) : h('span', { 'data-k': 'app' }, logo(40))))),
+	links: (p) => web('192.168.1.24:3131', h('b', T('Save your link')), [['home', 'Your personal link', '192.168.1.24:3131/…'], ['away', 'Away from home, over Tailscale', 'studio-pc.ts.net:3131']].map(([k, n, a]) => h('.w-ln', h('small', T(n)), h('span', a), h(`button.w-btn${p.done && k === 'away' ? '.done' : ''}`, { type: 'button', 'data-k': k, tabindex: -1 }, icon(p.done && k === 'away' ? 'check' : 'copy', 13), T(p.done && k === 'away' ? 'Copied' : 'Copy'))))),
+	touch: () => h('.w-flip', pic('desk', {}, true), h('.w-note', icon('pointer', 15), h('span', T('Touch the picture to ask for control')))),
+	hands: () => h('.w-flip', pic('desk', {}, true), h('.w-strip', h('i', icon('keyboard', 14)), ['esc', 'tab', 'ctrl', 'shift'].map((k) => h('i', k)), h('i', icon('arrow-left', 12)), h('i', icon('arrow-right', 12)))),
 	'away-none': () => web('deskreen.local', h('span.w-end', icon('wifi-off', 18)), h('b', T('Not found from here')), h('small', T('This is a different network.'))),
 	join: () => h('.w-join', h('div', qr()), h('span', logo(34), h('b', T('Scan to join')), h('small', T('or open this address')), h('code', 'deskreen.local/join'))),
 	's-ended': () => h('.w-s', h('span', icon('hand', 16))),

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type React from 'react';
 import {
 	useCallback,
@@ -7,6 +8,7 @@ import {
 	useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toLocaleTag } from '@renderer/components/NoteList';
 import { PlanBadge, PlanButton } from '@renderer/components/Plans/PlanButton';
 import Icon from '@renderer/ui/Icon';
 import {
@@ -14,6 +16,8 @@ import {
 	getPlanDevicesText,
 	getPlanName,
 	openPlan,
+	PLANS,
+	type Plan,
 } from '@renderer/ui/plans';
 import {
 	byId,
@@ -31,6 +35,21 @@ import type { TutorialTexts } from './words';
 const CHEER_MS = 2600;
 const PRESS_MS = 240;
 const RESULT_MS = 1500;
+
+/** What the offer after a tutorial names, where the first benefit of the plan is not what it showed. */
+const OFFERS: Record<string, string[]> = {
+	control: ['edition-benefit-control'],
+	away: ['edition-benefit-control', 'edition-benefit-vpn'],
+	'away-control': ['edition-benefit-control', 'edition-benefit-vpn'],
+};
+
+/** "Pro, Teams and Conference": the plan of a tutorial and every bigger one. */
+const getPlansFrom = (plan: Plan, language: string, t: TFunction): string =>
+	new Intl.ListFormat(language === 'en' ? 'en-GB' : toLocaleTag(language), {
+		type: 'conjunction',
+	}).format(
+		PLANS.slice(PLANS.indexOf(plan)).map((item) => getPlanName(item, t)),
+	);
 
 interface PlayerProps {
 	tutorial: TutorialDef;
@@ -54,7 +73,7 @@ const Player: React.FC<PlayerProps> = ({
 	onReal,
 	onOpenPlans,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const stageRef = useRef<StageHandle>(null);
 	const stepsRef = useRef<HTMLOListElement>(null);
@@ -162,6 +181,7 @@ const Player: React.FC<PlayerProps> = ({
 	);
 	const nextName = next ? t(`tutorial-${next.id}-name`) : '';
 	const { real, needs } = tutorial;
+	const { id } = tutorial;
 	const [everythingIn, ...benefits] = plan ? getPlanBenefits(plan, t) : [];
 
 	return (
@@ -317,7 +337,7 @@ const Player: React.FC<PlayerProps> = ({
 													{[
 														everythingIn,
 														getPlanDevicesText(plan, t),
-														benefits[0],
+														...(OFFERS[id]?.map((key) => t(key)) ?? [benefits[0]]),
 													].map((text) => (
 														<li key={text}>
 															<Icon name="check" size={17} />
@@ -404,7 +424,9 @@ const Player: React.FC<PlayerProps> = ({
 										{plan && (
 											<div className="ob-plan-strip">
 												<span>
-													{t('ce-tut-strip', { plan: getPlanName(plan, t) })}
+													{t('ce-tut-strip', {
+														plan: getPlansFrom(plan, i18n.language, t),
+													})}
 												</span>
 												<PlanButton plan={plan} isSmall />
 											</div>
